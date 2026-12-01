@@ -2,7 +2,7 @@
 
 ## プロジェクト構成
 - 現行アプリ: `index.html` / `script.js` / `style.css`(localStorage に保存)
-- バックエンド: `backend/`(Spring Boot、Java 25、Gradle)。REST API と画面連携は未実装
+- バックエンド: `backend/`(Spring Boot、Java 25、Gradle)。読み取りの REST API は実装済み。登録・更新・削除の API と画面連携は未実装
 - DB: `docker-compose.yml`(PostgreSQL 16)、`db/schema.sql`(手動で実行)
 - 起動と確認の手順は `README.md` を参照
 
