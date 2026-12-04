@@ -20,7 +20,7 @@
 | SQL の基本操作(INSERT / SELECT / WHERE / DELETE)の確認 | 確認済み(2026-11-24。確認用のデータは削除済み) |
 | Spring Boot からの `cards` テーブルの参照 | 確認済み(`DatabaseConnectionTest` の4件が成功) |
 | `cards` テーブルのデータ件数 | 5件(2026-12-01 の作業時点の状態。今後の操作で変わる) |
-| REST API | 読み取り(一覧取得、1件取得)のみ実装済み([API_DESIGN.md](./API_DESIGN.md))。登録・更新・削除は**未実装** |
+| REST API | 読み取り(一覧取得、`listId` による列の絞り込み、1件取得)のみ実装済み([API_DESIGN.md](./API_DESIGN.md))。登録・更新・削除は**未実装** |
 | フロントエンドとバックエンド(PostgreSQL)の連携 | **未実装** |
 | サンプルデータの登録(`db/seed.sql`) | 実施済み(「4.6」) |
 | localStorage のデータの移行 | 未実施 |
@@ -133,7 +133,7 @@ erDiagram
 
 ## 4. PostgreSQL テーブル設計(cards)【作成済み・現行アプリとは未連携】
 
-本章は、PostgreSQL に作成した `cards` テーブルの設計である。現行アプリ(「2.」「3.」)は、このテーブルを使っていない。読み取りの REST API は実装済みである([API_DESIGN.md](./API_DESIGN.md))。登録・更新・削除の API と、フロントエンドとの連携は**未実装**である。
+本章は、PostgreSQL に作成した `cards` テーブルの設計である。現行アプリ(「2.」「3.」)は、このテーブルを使っていない。読み取りの REST API(一覧取得、`listId` による列の絞り込み、1件取得)は実装済みである([API_DESIGN.md](./API_DESIGN.md))。登録・更新・削除の API と、フロントエンドとの連携は**未実装**である。
 
 テーブルは `cards` の1つだけである。列(todo / doing / done)は固定値のため、テーブルにはせず、`list_id` の CHECK 制約で表す。作成の SQL は [db/schema.sql](./db/schema.sql) にある(実行は手動。既にテーブルがある状態で再実行するとエラーになる)。
 

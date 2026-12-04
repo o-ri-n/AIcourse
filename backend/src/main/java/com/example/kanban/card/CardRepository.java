@@ -35,6 +35,20 @@ public class CardRepository {
 				.list();
 	}
 
+	/**
+	 * 指定した列のカードを、position、id の順で返す。該当がなければ空の一覧を返す。
+	 * listId の値の検証は行わない(呼び出す側で検証済みであること)。
+	 */
+	public List<Card> findByListId(String listId) {
+		return jdbcClient.sql(SELECT_CARDS + """
+				where list_id = :listId
+				order by position, id
+				""")
+				.param("listId", listId)
+				.query(CardRepository::toCard)
+				.list();
+	}
+
 	/** 指定した id のカードを返す。該当がなければ空を返す。 */
 	public Optional<Card> findById(long id) {
 		return jdbcClient.sql(SELECT_CARDS + "where id = :id")
