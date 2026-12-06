@@ -7,8 +7,8 @@ GitHub CLI pull request practice
 
 - [REQUIREMENTS.md](./REQUIREMENTS.md) — 要件定義書(プロジェクト概要・非機能要件・制約事項・将来拡張候補)
 - [FUNCTIONAL_REQUIREMENTS.md](./FUNCTIONAL_REQUIREMENTS.md) — 機能要件・受け入れ基準・ユースケース
-- [SCREEN_DESIGN.md](./SCREEN_DESIGN.md) — 画面設計
-- [DATABASE_DESIGN.md](./DATABASE_DESIGN.md) — データ保存方式(localStorage)・データ構造、PostgreSQL のテーブル設計(現行アプリとは未連携)
+- [SCREEN_DESIGN.md](./SCREEN_DESIGN.md) — 画面設計(現行アプリ: localStorage 版の S1・D1・D2、React 版: 読み取り専用の S1-R)
+- [DATABASE_DESIGN.md](./DATABASE_DESIGN.md) — データ保存方式(localStorage)・データ構造、PostgreSQL のテーブル設計(現行アプリとは未連携。React 版が読み取りのみ連携)
 - [TECH_STACK.md](./TECH_STACK.md) — 使用技術とその役割
 - [API_DESIGN.md](./API_DESIGN.md) — カードの読み取り API(一覧取得、`listId` による列の絞り込み、1件取得)の設計
 - [db/schema.sql](./db/schema.sql) — PostgreSQL の `cards` テーブルを作成する SQL(手動で実行する)
@@ -22,13 +22,15 @@ GitHub CLI pull request practice
 - [Issue テンプレート](./.github/ISSUE_TEMPLATE/task.md) — Issue を作成するときの形式
 - [Pull Request テンプレート](./.github/pull_request_template.md) — Pull Request を作成するときの形式
 
-## 現在の状況(2026-12-04 の作業時点)
+## 現在の状況(2026-12-05 の作業時点)
 
-- 画面(`index.html`)は、引き続き **localStorage** にデータを保存する。PostgreSQL は使っていない。
-- カードの**読み取り API**(一覧取得、`listId` による列の絞り込み、1件取得)を実装した(Controller・Service・Repository の 3 層)。通常の自動テストは 71 件が成功し、実際の HTTP 通信 21 ケースも成功した。カードが 0 件の場合の確認は、テスト専用データベース `kanban_test` を使う空 DB 専用テスト 4 件(別に実行)で成功した。2026-12-04 には、`kanban_test` に接続した Spring Boot への実際の HTTP 通信 4 ケースでも、200 と空の配列 `[]` を確認した。確認方法ごとの内訳は [API_DESIGN.md](./API_DESIGN.md) の「8.4 確認の状況(2026-12-03)」と「8.5 確認の状況(2026-12-04)」。
+- 現行の画面(`index.html`)は、引き続き **localStorage** にデータを保存する。PostgreSQL は使っていない。
+- **React 版の画面(`frontend/`。React + Vite + TypeScript + Tailwind CSS)を追加した(Issue #9)。** `GET /api/cards` で取得したカードを、3 列に**表示するだけ**である(追加・編集・削除・ドラッグ&ドロップ・並べ替え・期限切れの強調は未実装)。現行の `index.html` とは別のもので、現行アプリは変更していない。ブラウザでの目視確認(表示、読み込み中、通信失敗、0 件、backend 停止時の HTTP 502 の表示)は済み。**HTTP 500 の表示は未確認**。5173 の競合時の動作(別ポートに切り替わらず、エラーで終了)は、実際に確認した。終了コードの数値と、8080 の競合時の動作は、未確認。手順は、下の「フロントエンド(React + Vite)の開発手順」。
+- カードの**読み取り API**(一覧取得、`listId` による列の絞り込み、1件取得)を実装した(Controller・Service・Repository の 3 層)。通常の自動テストは 71 件が成功し、実際の HTTP 通信 21 ケースも成功した。カードが 0 件の場合の確認は、テスト専用データベース `kanban_test` を使う空 DB 専用テスト 4 件(別に実行)で成功した。2026-12-04 には、`kanban_test` に接続した Spring Boot への実際の HTTP 通信 4 ケースでも、200 と空の配列 `[]` を確認した。確認方法ごとの内訳は [API_DESIGN.md](./API_DESIGN.md) の「8.4 確認の状況(2026-12-03)」と「8.5 確認の状況(2026-12-04)」。backend のテストは、Issue #9 の作業後の 2026-12-06 にも再実行し(backend は無変更)、同じ結果(成功 71 件、失敗 0、エラー 0、スキップ 2。終了コード 0)だった。ログの警告 1 件の内容と、スキップの正確な理由は、未確認。
 - `cards` テーブルには、`db/seed.sql` で投入したサンプルデータ5件を、今後の学習と確認に活用するため残している(2026-12-03 の時点も、2026-12-04 の確認でも5件で、内容は変わっていない。今後の操作で変わる)。テスト専用の空のデータベース `kanban_test` も作成した。
+- 2026-12-05 に、React 版の表示確認のため、SQL で試験データ 3 件(id 156、157、158。タイトルは「確認用: 〜」)を追加した。**現時点の `cards` は 8 件(サンプル 5 件 + 試験データ 3 件)である。** 試験データは、`db/seed.sql` のサンプルとは別のもので、削除せずに残している(今後の操作で変わる)。
 - **PostgreSQL のポート(5432 番)は、現在、すべてのネットワークインターフェースに公開されている。** 使う前に、下の「セキュリティ上の注意」を読むこと。
-- **登録・更新・削除の API は未実装。フロントエンドとバックエンドの連携も未実装。**
+- **登録・更新・削除の API は未実装。フロントエンドとバックエンドの連携は、読み取り(React 版の表示)のみ。**
 
 ## セキュリティ上の注意(PostgreSQL のポート公開)
 
@@ -427,3 +429,32 @@ curl.exe -i -H "Accept: application/json" "http://127.0.0.1:8080/api/cards?listI
 - 上の最後の 2 行(`listId`)は **[この形では未実行]**(同じ URL は、2026-12-03 に、別のオプションで `curl.exe` により確認済み)。URL は、`&` や空白(`%20`)を含む場合があるため、二重引用符で囲む。`listId` の仕様(有効な値、400 になる指定、未知のパラメータの無視)は、[API_DESIGN.md](./API_DESIGN.md) の「5.4」を参照する。
 - `8` は、2026-12-01 に確認した環境の `id` である。**`id` は環境によって異なるため、一覧取得の結果にある `id` に置き換える。**
 - 返る項目、エラー(400・404)と、404 の確認に使う `id` の調べ方は、[API_DESIGN.md](./API_DESIGN.md) を参照する。
+
+## フロントエンド(React + Vite)の開発手順
+
+`frontend/` は、React + Vite + TypeScript + Tailwind CSS で作った、**読み取り専用**の画面である(Issue #9)。現行の `index.html`(localStorage 版)とは別のもので、`index.html` は、これまでどおり、ブラウザで直接開いて使う。
+
+前提: Node.js(v26.14.0 で確認)と npm がインストールされていること。PostgreSQL(Docker)と backend が起動していること(上の「バックエンド」の節)。
+
+```powershell
+cd frontend
+npm install      # 初回のみ
+npm run dev      # 開発用サーバーを起動(http://localhost:5173)
+```
+
+- **ポートは固定する(backend: 8080、frontend: 5173)。** 5173 が使用中のときは、別のポートで起動せずに、エラーで終了する(`vite.config.ts` の `strictPort: true`)。その場合は、使用中のプロセスを確認して報告する。5173 の競合時の動作は、2026-12-06 に、実際に確認した。5173 を別のプロセス(確認用のダミー)で使用中にして `npm run dev` を実行すると、「Port 5173 is already in use」のエラーを表示し、5174 などの別のポートには切り替わらず、Vite 自身が終了した。確認後、ダミーは通常終了し、ポートは未使用に戻った。**未確認:** Vite の終了コードの数値(取得できなかった。原因は未確定)。**8080 の競合時の動作(backend)は、実際には確認していない**。
+- **API の呼び出し:** ブラウザは `/api/cards` を 5173 番に送り、Vite のプロキシが `http://127.0.0.1:8080` に転送する。backend の CORS の設定は不要である。
+- **起動・停止のルール**は、[CLAUDE.md](./CLAUDE.md) の「サーバーの起動・停止」を参照する。確認が終わったら、起動したサーバーを停止する(起動したターミナルで `Ctrl+C`)。
+- **検査:** `frontend` で、次を実行する。コマンドの終了コードが 0 であることを確認する。リンターは、ESLint ではなく oxlint である。
+
+```powershell
+npx tsc -b        # 型チェック
+npm run build     # ビルド(生成される dist/ は、Git の管理対象外)
+npm run lint      # oxlint
+```
+
+- **検査の結果(2026-12-06):** 型チェック(`tsc -b`)、`npm run build`、`npm run lint` は、いずれも終了コード 0 だった。lint は、`src` の TS・TSX 7 ファイルを明示して実行し、診断 0 件だった。
+- **表示の確認(2026-12-05。ブラウザで目視):** 8 件(サンプル 5 件 + 試験データ 3 件)の 3 列への表示、並び順、期限あり・なし、日本語、読み込み中、通信失敗とその復帰、0 件の表示。0 件と通信失敗は、ブラウザの開発者ツール(Overrides と通信のブロック)で確認した。DB のデータは変更していない。
+- **backend を停止した状態(2026-12-06。ブラウザで目視):** Vite のプロキシが HTTP 502 を返し、画面に「サーバーがエラーを返しました(HTTP 502)。」が赤い枠で表示される。画面は白くならない。
+- **未確認:** HTTP 500 の表示。`AbortSignal` による通信の中止の厳密な検証(Network タブで、1回目が `canceled`、2回目が 200 になることは目視で確認した)。5173 の競合時の Vite の終了コードの数値。8080 の競合時の動作。
+- 詳細は、[SCREEN_DESIGN.md](./SCREEN_DESIGN.md) の S1-R と、[API_DESIGN.md](./API_DESIGN.md) の「8.6」を参照する。
