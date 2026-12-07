@@ -22,7 +22,7 @@ GitHub CLI pull request practice
 - [Issue テンプレート](./.github/ISSUE_TEMPLATE/task.md) — Issue を作成するときの形式
 - [Pull Request テンプレート](./.github/pull_request_template.md) — Pull Request を作成するときの形式
 
-## 現在の状況(2026-12-05 の作業時点)
+## 現在の状況(2026-12-07 の作業時点)
 
 - 現行の画面(`index.html`)は、引き続き **localStorage** にデータを保存する。PostgreSQL は使っていない。
 - **React 版の画面(`frontend/`。React + Vite + TypeScript + Tailwind CSS)を追加した(Issue #9)。** `GET /api/cards` で取得したカードを、3 列に**表示するだけ**である(追加・編集・削除・ドラッグ&ドロップ・並べ替え・期限切れの強調は未実装)。現行の `index.html` とは別のもので、現行アプリは変更していない。ブラウザでの目視確認(表示、読み込み中、通信失敗、0 件、backend 停止時の HTTP 502 の表示)は済み。**HTTP 500 の表示は未確認**。5173(frontend)と 8080(backend)の競合時の動作(別ポートで起動せず、終了コード 1 で終了)は、実際に確認した。手順は、下の「フロントエンド(React + Vite)の開発手順」。
