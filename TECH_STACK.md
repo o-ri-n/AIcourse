@@ -4,7 +4,7 @@
 
 > **本書の読み方**
 > - **第1部(1〜3章)【現行】**: 今動いているアプリ(HTML / CSS / JavaScript)の、確認済みの事実を記載する。
-> - **第2部(4〜9章)【予定】**: 将来の移行を予定している新しい技術構成の計画。**一部(データベース、読み取りの REST API)は実装済み**で、画面(React / Next.js)などは未実装。状況は「8. 移行の段階的計画」に記載する。
+> - **第2部(4〜9章)【予定】**: 将来の移行を予定している新しい技術構成の計画。**一部(データベース、読み取りの REST API、React 版の読み取り表示)は実装済み**で、カードの追加・編集・削除などの画面の機能は未実装。状況は「8. 移行の段階的計画」に記載する。
 > - 【現行】と【予定】は、見出しの表記で区別する。第2部の記述は「〜する予定」「〜を想定」であり、実現を保証するものではない。
 > - 現行の「サーバー・データベースは使わない」という制約([REQUIREMENTS.md](./REQUIREMENTS.md) の「3. 制約事項」)は、移行を実施する際に見直す。この制約は現時点では変更していない。
 
@@ -36,14 +36,16 @@
 
 # 第2部 将来の移行予定【予定】
 
-> 本部は移行の計画である。一部(データベース、読み取りの REST API)は実装済みで、それ以外は未実装・未検証である(状況は「8.」)。現行のアプリ(第1部)は、移行後もそのまま残す予定である。
+> 本部は移行の計画である。一部(データベース、読み取りの REST API、React 版の読み取り表示)は実装済みで、それ以外は未実装・未検証である(状況は「8.」)。現行のアプリ(第1部)は、移行後もそのまま残す予定である。
 
 ## 4. 採用予定の技術スタックと役割【予定】
 
 | 技術 | 役割 | たとえ(レストラン) | 現行での対応物 |
 |---|---|---|---|
 | React | 画面を「部品(コンポーネント)」で組み立てるライブラリ。列・カード・追加フォームを部品にする予定 | 盛り付け | `script.js` の `render()`(画面の描き直し) |
-| Next.js | React を使いやすくする枠組み。ページの管理、開発用サーバー、公開用の変換(ビルド)を担う | 店の設計図 | `index.html`(ブラウザで直接開く方式) |
+| Vite | React の開発用サーバー(5173 番)と、公開用の変換(ビルド)を担うツール。開発中は `/api` への通信を Spring Boot(8080 番)へ転送する(プロキシ) | 店の設計図 | `index.html`(ブラウザで直接開く方式) |
+| TypeScript | JavaScript に「型」(データの形の約束)を加えた言語。API の応答(カード)の形を型で定義し、取り違えを防ぐ | 注文票の書式 | なし(現行は JavaScript) |
+| Tailwind CSS | 見た目を、部品に書き込むクラス名で指定する CSS の道具 | 盛り付けの食器 | `style.css` |
 | Java + Spring Boot | サーバー側のプログラム。REST API の提供、入力チェック(空のタイトルの拒否など)、データベースの読み書きを担う。現在は Controller(HTTP の入口)・Service(入力チェックなどの処理)・Repository(データベースの読み取り)の 3 層で構成している | 厨房 | なし(現行はブラウザ内で完結) |
 | REST API | 画面とサーバーが、HTTP(ウェブの通信の約束)と JSON(文字データの形式)でやり取りする方式。URL で対象を表し、GET・POST・PATCH・DELETE などの HTTP メソッド(操作の種類)で操作を区別する(例: 同じ `/api/cards` でも、GET は一覧の取得、POST は追加) | 注文票 | なし |
 | PostgreSQL | データを長期的に保存するデータベース。`cards` テーブルを作成済み(Spring Boot からの参照を確認済み)。読み取りの REST API から参照している。現行アプリからは未使用 | 倉庫 | localStorage(キー名 `kanban-cards`) |
@@ -56,7 +58,9 @@
 |---|---|
 | 技術スタック全体 | 講義で指定された技術である。「画面 → API → データベース」という、一般的なWebアプリの構成を学べる |
 | React | 現行の「データを変更 → 画面を描き直す」という考え方を、そのまま部品単位で書き直せる |
-| Next.js | React の開発に必要な土台が揃っており、初期設定が少なくて済む |
+| Vite | 初期設定が少なく、開発用サーバーの起動が速い。画面は 1 つで、ページの管理や、サーバー側での画面の生成は不要なため、Next.js ではなく Vite を採用した(2026-12-05。Issue #9) |
+| TypeScript | API の応答の形を型で定義でき、項目名の間違いなどを、実行前に検出できる(フロントの言語は TypeScript に決定) |
+| Tailwind CSS | 部品ごとに見た目を指定でき、別の CSS ファイルを往復せずに済む |
 | Java + Spring Boot | Java で広く使われるWebフレームワーク。API の作成、入力チェック、データベース接続の機能が揃っている |
 | REST API | URL で対象を表し、HTTP メソッドで操作を区別するため、初心者にも分かりやすい。画面とサーバーを別々に開発・確認できる |
 | PostgreSQL | 無償で広く使われるデータベース。データをブラウザの外に保存でき、現行の課題(同じブラウザでしかデータを見られない)を解決する基盤になる |
@@ -67,7 +71,7 @@
 
 ```mermaid
 flowchart LR
-    B["ブラウザ<br>React + Next.js"] -->|"REST API<br>(HTTP + JSON)"| S["サーバー<br>Java + Spring Boot"]
+    B["ブラウザ<br>React + Vite + TypeScript + Tailwind CSS"] -->|"REST API<br>(HTTP + JSON)"| S["サーバー<br>Java + Spring Boot"]
     S -->|"読み書き"| D[("PostgreSQL")]
 ```
 
@@ -95,7 +99,8 @@ PostgreSQL に保存するだけでは、別の端末からデータは見えな
 |---|---|---|---|
 | JDK | 25(LTS)。`backend/build.gradle.kts` が Java 25 を指定 | Spring Boot の実行 | 導入済み(`java -version`: Eclipse Temurin 25.0.5.1) |
 | ビルドツール | **Gradle**(Gradle Wrapper。Spring Boot 4.0.10) | Java の部品管理・ビルド | 導入済み(`./gradlew --version`: Gradle 9.9.2) |
-| Node.js | LTS 版 | Next.js / React の実行 | 未導入(`node` コマンドが見つからない) |
+| Node.js | LTS 版 | Vite / React のビルドと開発用サーバーの実行 | 導入済み(2026-12-05 確認: Node.js v26.14.0、npm 11.21.3) |
+| フロントエンドの主なライブラリ | React 19.3.1、Vite 8.4.1、TypeScript 7.0.2、Tailwind CSS 4.3.5、oxlint 1.96.0(コードの検査) | `frontend/` の画面 | 導入済み(2026-12-05 時点の `frontend/package.json` の記載。`npm ls` で確認) |
 | PostgreSQL | 16 以降 | データベース | Docker で導入済み(`postgres:16`、PostgreSQL 16.16。コンテナ `kanban-db`) |
 | Git | — | 履歴管理 | 導入済み |
 | エディタ | VS Code | 開発 | 要確認 |
@@ -107,19 +112,19 @@ PostgreSQL に保存するだけでは、別の端末からデータは見えな
 
 各段階で動作を確認してから、次へ進む。
 
-| Step | 内容 | 確認方法 | 状況(2026-12-04 更新。Step 1 は 2026-11-24 時点) |
+| Step | 内容 | 確認方法 | 状況(2026-12-07 更新。Step 1 は 2026-12-05 時点) |
 |---|---|---|---|
 | 0 | 設計の確定(API の一覧、データベースの表の案、見直す文書の範囲) | 設計書のレビュー | テーブル設計は済([DATABASE_DESIGN.md](./DATABASE_DESIGN.md) の「4.」)。読み取り API の設計は済([API_DESIGN.md](./API_DESIGN.md))。登録・更新・削除の API の設計は未作成 |
-| 1 | 環境構築(JDK・Node.js・PostgreSQL を導入) | 各バージョンの表示、データベースへの接続 | JDK・PostgreSQL は済。Node.js は未導入 |
+| 1 | 環境構築(JDK・Node.js・PostgreSQL を導入) | 各バージョンの表示、データベースへの接続 | 済(JDK、PostgreSQL、Node.js v26.14.0 / npm 11.21.3) |
 | 2 | Spring Boot の雛形を作成し、データベースへ接続 | アプリが起動し、接続エラーが出ない | 済(接続テスト、`cards` テーブルの参照テストが成功) |
 | 3 | REST API を実装(一覧 → 追加 → 編集・移動 → 削除 → 並べ替え) | curl で、正常な場合と異常な場合(空のタイトルなど)を確認 | 一部。一覧取得、`listId` による列の絞り込み(`GET /api/cards?listId=todo` など)、1件取得を実装済み。Controller・Service・Repository の 3 層構成(Issue #7。自動テストと `curl.exe` で確認。カードが 0 件の場合の実際の HTTP 通信での確認を含む。内訳は [API_DESIGN.md](./API_DESIGN.md) の「8.4」と「8.5」)。**追加・編集・移動・削除・並べ替えは未実装** |
-| 4 | Next.js の雛形を作成し、API と通信 | 画面から API の応答を取得できる | 未着手 |
-| 5 | 画面を移植(表示 → 追加 → 編集・削除 → 矢印移動 → 期限 → ドラッグ&ドロップ) | 機能ごとに、現行アプリと挙動を比較 | 未着手 |
+| 4 | Vite の雛形を作成し、API と通信 | 画面から API の応答を取得できる | **一部(読み取り表示のみ。Issue #9)**。`frontend/` に React + Vite + TypeScript + Tailwind CSS を構築し、`GET /api/cards` を Vite のプロキシ経由で取得して、3 列に表示した。ブラウザで目視確認済み(8 件の表示、読み込み中、通信失敗、0 件、ブロック解除後の復帰、backend 停止時の HTTP 502 の表示)。**HTTP 500 の表示は未確認**。5173 と 8080 の競合時に、別ポートで起動せず終了コード 1 で終了することは、確認済み。追加・編集・削除などは未実装 |
+| 5 | 画面を移植(表示 → 追加 → 編集・削除 → 矢印移動 → 期限 → ドラッグ&ドロップ) | 機能ごとに、現行アプリと挙動を比較 | **一部(表示のみ。Issue #9)**。カードの 3 列表示と期限の表示は実装済み(期限切れの強調は未実装)。追加以降は未着手 |
 | 6 | 現行の localStorage のデータを引き継ぐか判断(任意) | 判断結果の記録 | 未着手 |
 | 7 | 受け入れ確認 | [FUNCTIONAL_REQUIREMENTS.md](./FUNCTIONAL_REQUIREMENTS.md) の No.1〜29 を新アプリで実施 | 未着手 |
-| 8 | 関連文書の更新(REQUIREMENTS / DATABASE_DESIGN / README)と、現行アプリの扱いの決定 | 文書の整合確認 | 一部(DB層と読み取り API の状況を各文書に反映)。書き込みの API・画面連携後に再更新する |
+| 8 | 関連文書の更新(REQUIREMENTS / DATABASE_DESIGN / README)と、現行アプリの扱いの決定 | 文書の整合確認 | 一部(DB層、読み取り API、React 版の読み取り表示の状況を各文書に反映。2026-12-05 に、Next.js の記載を Vite に改め、現行アプリと React 版の区別を追記)。書き込みの API・画面連携後に再更新する |
 
-- **フォルダ配置案**: 現行のファイルは移動せず、`backend/`(Spring Boot)と `frontend/`(Next.js)を新しく作って並べる。`backend/` は作成済み。`frontend/` は未作成。
+- **フォルダ配置案**: 現行のファイルは移動せず、`backend/`(Spring Boot)と `frontend/`(React + Vite + TypeScript + Tailwind CSS)を新しく作って並べる。`backend/` と `frontend/` は作成済み。**現行アプリ(`index.html`、localStorage 版)と、`frontend/` の React 版は別のものである**。React 版は、読み取り表示のみ実装済みで、現行アプリの機能(追加・編集・削除・移動・期限切れの強調など)は未移植である。
 - データベースの表の設計(並び順を保存する `position` 列を含む)は、[DATABASE_DESIGN.md](./DATABASE_DESIGN.md) の「4.」に記載した。API の詳細は別の設計書で扱い、本書には書かない(読み取り API は [API_DESIGN.md](./API_DESIGN.md) に記載。登録・更新・削除は未作成)。
 
 ## 9. 未決事項(要確認)【予定】
@@ -127,7 +132,7 @@ PostgreSQL に保存するだけでは、別の端末からデータは見えな
 | 項目 | 内容 |
 |---|---|
 | ビルドツール | **Gradle に決定**(実装済みの `backend/build.gradle.kts` に合わせた) |
-| フロントの言語 | JavaScript か TypeScript か |
+| フロントの言語 | **TypeScript に決定**(2026-12-05。`frontend/` で採用) |
 | PostgreSQL の導入方法 | **Docker(docker-compose.yml)に決定**(2026-11-22)。起動手順は [README.md](./README.md) |
 | 既存データの引き継ぎ | localStorage のデータを移行するか |
 | 別端末からの利用範囲 | 開発用パソコンのみ / LAN内 / インターネット公開のどれを目指すか |

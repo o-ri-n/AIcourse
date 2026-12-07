@@ -2,7 +2,8 @@
 
 ## プロジェクト構成
 - 現行アプリ: `index.html` / `script.js` / `style.css`(localStorage に保存)
-- バックエンド: `backend/`(Spring Boot、Java 25、Gradle)。読み取りの REST API は実装済み。登録・更新・削除の API と画面連携は未実装
+- React 版: `frontend/`(React、TypeScript、Vite、Tailwind CSS)。`GET /api/cards` のカードを表示する読み取り専用の画面(現行アプリとは別)。追加・編集・削除などの操作は未実装
+- バックエンド: `backend/`(Spring Boot、Java 25、Gradle)。読み取りの REST API は実装済み。登録・更新・削除の API は未実装
 - DB: `docker-compose.yml`(PostgreSQL 16)、`db/schema.sql`(手動で実行)
 - 起動と確認の手順は `README.md` を参照
 
@@ -23,6 +24,14 @@
 - ブランチの削除、履歴の書き換え(rebase、reset --hard、amend)
 - GitHub の設定変更
 - データが消える操作(`docker compose down -v`、テーブルの削除など)
+
+## サーバーの起動・停止
+- ポートは固定する(backend: 8080、frontend: 5173)。
+- 起動前に、8080 と 5173 の使用状況を確認する。使用中なら別ポートで起動せず、報告して指示を待つ。
+- 起動と停止は、毎回ユーザーの承認を得てから行う。
+- 確認後は、自分が起動したサーバーだけを停止する。
+- 既存のプロセスを、無断で強制終了しない。
+- Docker のコンテナ・ボリューム・DB データは削除しない(停止するだけにする)。
 
 ## 禁止事項
 - main への直接実装、直接コミット、直接 push
