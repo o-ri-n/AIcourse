@@ -1,7 +1,100 @@
 # AIcourse
-AIcourse projects
-Git merge practice
-GitHub CLI pull request practice
+
+## 概要
+
+ToDo・進行中・完了の3列でタスクを管理する、カンバン方式の**タスク管理ボード**である。プログラミングの**学習用プロジェクト**で、次の2つを目的とする。
+
+- **アプリの目的:** 個人のタスクの進み具合を、一目で分かるようにする。
+- **学習の目的:** 要件定義と設計から実装までを経験し、「画面 → API → データベース」という Web アプリの構成と、Issue・Pull Request を使う開発の進め方を学ぶ。
+
+## 2つの画面(現行アプリと React 版)
+
+このリポジトリには、**別々に動く2つの画面**がある。データは共有しない。
+
+| 項目 | 現行アプリ(localStorage 版) | React 版 |
+|---|---|---|
+| 場所 | `index.html` / `script.js` / `style.css` | `frontend/` |
+| できること | カードの追加・編集・削除・移動などの操作 | **読み取り専用**(カードの表示だけ) |
+| データの保存先 | ブラウザの localStorage | PostgreSQL(REST API 経由で読み取る) |
+| 起動 | `index.html` をブラウザで開く | データベース、backend、frontend の起動が必要 |
+
+## 機能の実装状況(2026-12-08時点)
+
+### 画面
+
+| 機能 | 現行アプリ | React 版 |
+|---|---|---|
+| 3列表示 | 実装済み | 実装済み(列ごとの件数も表示) |
+| カードの追加・編集・削除 | 実装済み | 未実装 |
+| 矢印ボタンでの列の移動 | 実装済み | 未実装 |
+| ドラッグ&ドロップでの移動・並べ替え | 実装済み | 未実装 |
+| 期限の表示 | 実装済み | 実装済み |
+| 期限の設定・変更・削除 | 実装済み | 未実装 |
+| 期限切れの強調 | 実装済み | 未実装 |
+| データの保存 | 実装済み(自動保存) | 未実装(読み取りのみ) |
+| 読み込み中・エラー・0件の表示 | (通信しないため対象外) | 実装済み |
+
+### REST API(`backend/`)
+
+| 操作 | 状況 |
+|---|---|
+| カードの一覧取得、列(`listId`)での絞り込み、1件取得 | 実装済み |
+| カードの登録・更新・削除 | 未実装 |
+
+完了条件と画面の詳細は、[FUNCTIONAL_REQUIREMENTS.md](./FUNCTIONAL_REQUIREMENTS.md) と [SCREEN_DESIGN.md](./SCREEN_DESIGN.md) を参照する。
+
+## 主な使用技術
+
+| 分類 | 技術 |
+|---|---|
+| 現行アプリ | HTML、CSS、JavaScript |
+| フロントエンド | React、TypeScript、Vite、Tailwind CSS |
+| バックエンド | Java 25、Spring Boot、Gradle、REST API |
+| データベース | PostgreSQL 16(Docker) |
+| 開発の管理 | Git、GitHub |
+
+バージョンと役割の詳細は、[TECH_STACK.md](./TECH_STACK.md) を参照する。
+
+## ディレクトリ構成
+
+ルート直下はすべて、その下の階層は主なディレクトリを示す。`node_modules/` や `build/` などの生成ファイルは含めない。
+
+```
+AIcourse/
+├── .github/                    # Issue と Pull Request のテンプレート
+├── backend/                    # REST API(Spring Boot)
+│   ├── gradle/                 #   Gradle Wrapper
+│   └── src/                    #   main: 本体、test: 自動テスト
+├── db/                         # テーブル作成とテストデータの SQL
+├── frontend/                   # React 版の画面
+│   ├── public/                 #   アイコンなどの静的ファイル
+│   └── src/                    #   API 呼び出し、画面の部品、型
+├── .gitignore                  # Git の管理対象から除外する指定
+├── index.html                  # 現行アプリの画面の構造
+├── script.js                   # 現行アプリの動き(操作、保存)
+├── style.css                   # 現行アプリの見た目
+├── docker-compose.yml          # PostgreSQL の起動設定
+├── README.md                   # 概要と開発手順(本書)
+├── CLAUDE.md                   # 開発の運用ルール
+├── REQUIREMENTS.md             # 要件定義書
+├── FUNCTIONAL_REQUIREMENTS.md  # 機能要件と完了条件
+├── SCREEN_DESIGN.md            # 画面設計
+├── DATABASE_DESIGN.md          # データの設計
+├── API_DESIGN.md               # API の設計
+└── TECH_STACK.md               # 使用技術とバージョン
+```
+
+## 開発環境の前提条件
+
+| 使うもの | 必要な場面 |
+|---|---|
+| Chrome または Edge | 画面の利用 |
+| Git | 履歴の管理 |
+| JDK 25 | backend の実行とテスト(Gradle は Wrapper を使うため、別途の導入は不要) |
+| Docker Desktop | PostgreSQL の起動 |
+| Node.js と npm | frontend の開発・ビルド |
+
+起動と停止の手順は、下の「バックエンド」と「フロントエンド」の節を参照する。**データベースを起動する前に、「セキュリティ上の注意」を読むこと。**
 
 ## ドキュメント
 
@@ -9,7 +102,7 @@ GitHub CLI pull request practice
 - [FUNCTIONAL_REQUIREMENTS.md](./FUNCTIONAL_REQUIREMENTS.md) — 機能要件・受け入れ基準・ユースケース
 - [SCREEN_DESIGN.md](./SCREEN_DESIGN.md) — 画面設計(現行アプリ: localStorage 版の S1・D1・D2、React 版: 読み取り専用の S1-R)
 - [DATABASE_DESIGN.md](./DATABASE_DESIGN.md) — データ保存方式(localStorage)・データ構造、PostgreSQL のテーブル設計(現行アプリとは未連携。React 版が読み取りのみ連携)
-- [TECH_STACK.md](./TECH_STACK.md) — 使用技術とその役割
+- [TECH_STACK.md](./TECH_STACK.md) — 使用技術・バージョンとその役割
 - [API_DESIGN.md](./API_DESIGN.md) — カードの読み取り API(一覧取得、`listId` による列の絞り込み、1件取得)の設計
 - [db/schema.sql](./db/schema.sql) — PostgreSQL の `cards` テーブルを作成する SQL(手動で実行する)
 - [db/seed.sql](./db/seed.sql) — 動作確認用のテストデータを投入する SQL(手動で実行する)
@@ -46,7 +139,7 @@ GitHub CLI pull request practice
 
 ## バックエンド(PostgreSQL + Spring Boot)の開発手順
 
-前提: Docker Desktop が起動していること。
+前提: JDK 25 がインストールされていること。Docker Desktop が起動していること。
 
 ```powershell
 docker compose up -d --wait   # PostgreSQL 16 を起動(healthy まで待つ)
