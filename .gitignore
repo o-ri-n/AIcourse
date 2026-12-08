@@ -1,3 +1,14 @@
 .env
 .env.*
 !.env.example
+
+# ログ・一時ファイル
+*.log
+*.tmp
+
+# OS が作るファイル
+.DS_Store
+Thumbs.db
+
+# Claude Code の個人設定
+.claude/settings.local.json
