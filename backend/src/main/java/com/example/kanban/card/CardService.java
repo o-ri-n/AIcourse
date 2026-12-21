@@ -1,19 +1,25 @@
 package com.example.kanban.card;
 
+import java.time.DateTimeException;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
-/** カードの取得に関する処理。listId の検証を行い、Repository に処理を渡す。 */
+/** カードの取得と登録に関する処理。入力の検証を行い、Repository に処理を渡す。 */
 @Service
 public class CardService {
 
 	/** listId として有効な値。cards テーブルの list_id の CHECK 制約と同じ3つ。 */
 	private static final Set<String> VALID_LIST_IDS = Set.of("todo", "doing", "done");
+
+	/** dueDate の形式。半角数字で、年4桁-月2桁-日2桁(符号や5桁以上の年、時刻は不可)。 */
+	private static final Pattern DUE_DATE_FORMAT = Pattern.compile("\\d{4}-\\d{2}-\\d{2}");
 
 	private final CardRepository cardRepository;
 
@@ -43,6 +49,54 @@ public class CardService {
 	/** 有効な listId か。null は不正(Set.of の contains は null を渡すと例外になるため、先に確認する)。 */
 	private static boolean isValidListId(String listId) {
 		return listId != null && VALID_LIST_IDS.contains(listId);
+	}
+
+	/**
+	 * カードを登録して、登録したカードを返す。API_DESIGN.md の「9」を参照。
+	 * すべての入力が正しい場合だけ Repository を呼ぶ。1つでも不正なら 400 とし、Repository は呼ばない。
+	 * <ul>
+	 * <li>title: null は不正。NUL 文字(U+0000)を含む場合も不正(PostgreSQL の TEXT に保存できないため)。
+	 * 前後の空白(全角スペース、タブなどを含む)を除いた結果が空なら不正。
+	 * 除いた後の値を保存する。文字数の上限はない。</li>
+	 * <li>listId: todo / doing / done の完全一致だけ有効(GET と同じ検証)。</li>
+	 * <li>dueDate: null は期限なし。値がある場合は、実在する YYYY-MM-DD だけ有効。</li>
+	 * </ul>
+	 * position、id、日時は、Repository とデータベースが決める。
+	 */
+	public Card create(String title, String listId, String dueDate) {
+		if (title == null || title.indexOf('\u0000') >= 0) {
+			throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+		}
+		String strippedTitle = title.strip();
+		if (strippedTitle.isEmpty() || !isValidListId(listId)) {
+			throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+		}
+		LocalDate parsedDueDate = parseDueDate(dueDate);
+		return cardRepository.insert(strippedTitle, listId, parsedDueDate);
+	}
+
+	/**
+	 * dueDate の文字列を LocalDate に変換する。null は null(期限なし)を返す。
+	 * 空文字、前後の空白、桁の不足、時刻付き、実在しない日付(例: 2026-02-30)は 400。
+	 * PostgreSQL の DATE では扱えない年0000も 400(過去の日付そのものは有効)。
+	 */
+	private static LocalDate parseDueDate(String dueDate) {
+		if (dueDate == null) {
+			return null;
+		}
+		if (!DUE_DATE_FORMAT.matcher(dueDate).matches()) {
+			throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+		}
+		LocalDate date;
+		try {
+			date = LocalDate.parse(dueDate); // 厳密な ISO 形式。実在しない日付は例外になる
+		} catch (DateTimeException e) {
+			throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+		}
+		if (date.getYear() < 1) {
+			throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+		}
+		return date;
 	}
 
 	/** 指定した id のカードを返す。該当がなければ空を返す。 */

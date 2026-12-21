@@ -2,8 +2,8 @@
 
 ## プロジェクト構成
 - 現行アプリ: `index.html` / `script.js` / `style.css`(localStorage に保存)
-- React 版: `frontend/`(React、TypeScript、Vite、Tailwind CSS)。`GET /api/cards` のカードを表示する読み取り専用の画面(現行アプリとは別)。追加・編集・削除などの操作は未実装
-- バックエンド: `backend/`(Spring Boot、Java 25、Gradle)。読み取りの REST API は実装済み。登録・更新・削除の API は未実装
+- React 版: `frontend/`(React、TypeScript、Vite、Tailwind CSS)。`GET /api/cards` のカードを表示し、各列の登録フォームから `POST /api/cards` でカードを登録する画面(現行アプリとは別)。編集・削除などの操作は未実装
+- バックエンド: `backend/`(Spring Boot、Java 25、Gradle)。読み取りの REST API と、登録の REST API(`POST /api/cards`)は実装済み。更新・削除の API は未実装
 - DB: `docker-compose.yml`(PostgreSQL 16)、`db/schema.sql`(手動で実行)
 - 起動と確認の手順は `README.md` を参照
 
@@ -62,7 +62,7 @@
 | 変更対象 | 確認方法 |
 |---|---|
 | 現行アプリ | `FUNCTIONAL_REQUIREMENTS.md` の関連する完了条件と No.15(エラーが出ない)をブラウザで確認 |
-| `backend/` | `docker compose up -d --wait` の後、`backend` で `.\gradlew.bat test`(`cards` テーブルが必要) |
+| `backend/` | `docker compose up -d --wait` の後、`README.md` の「テストの実行」の節の「推奨する実行手順(2 段階)」に従って実行する(`cards` テーブルと、テスト専用データベース `kanban_test` が必要)。環境変数なしで `.\gradlew.bat test` を 1 回で全件実行する方法は、通常のデータベース `kanban` の IDENTITY を進めるため、標準にしない |
 | `db/`、`docker-compose.yml` | 既存データを消さない方法で確認し、`backend` のテストも実行 |
 | 文書・設定のみ | リンク、記載と実際の一致、差分を確認 |
 

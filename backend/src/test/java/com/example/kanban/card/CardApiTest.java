@@ -2,13 +2,16 @@ package com.example.kanban.card;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.sql.Types;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.LinkedHashMap;
@@ -18,6 +21,8 @@ import java.util.Map;
 import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -211,6 +216,326 @@ class CardApiTest {
 	void rejectsInvalidListIdWithBadRequest(String query) throws Exception {
 		mockMvc.perform(get(URI.create("/api/cards?" + query)))
 				.andExpect(status().isBadRequest());
+	}
+
+	// ---- 登録 POST /api/cards(本物の Controller、Service、Repository、PostgreSQL を通す) ----
+	// 登録した行は、クラスの @Transactional により、各テストの終了時にロールバックされる。
+	// 既存のカードの件数や position には依存しない(必要な値は、テストの中で先に取得する)。
+	// MockMvc ではエラーの本文が空になる場合があるため、エラーはステータスだけを確認する
+	// (本文の4項目は、実際の通信で確認する)。
+
+	/** DB の1行(カードの7項目)。照合に使う。 */
+	private record Row(long id, String title, String listId, LocalDate dueDate, int position,
+			OffsetDateTime createdAt, OffsetDateTime updatedAt) {
+	}
+
+	private static final String LOCATION_PREFIX = "http://localhost/api/cards/";
+
+	@Test
+	void createReturns201AndMatchesDatabase() throws Exception {
+		int expectedPosition = maxPosition("doing") + 1;
+
+		var result = postJson("{\"title\":\"  テスト: 登録  \",\"listId\":\"doing\",\"dueDate\":\"2026-12-31\"}")
+				.andExpect(status().isCreated())
+				.andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+				.andReturn();
+		String body = result.getResponse().getContentAsString(StandardCharsets.UTF_8);
+
+		// 応答: 7項目だけ。値は、title の前後の空白が除かれ、position はその列の最大値 + 1
+		Map<String, Object> card = JsonPath.read(body, "$");
+		assertThat(card).containsOnlyKeys("id", "title", "listId", "dueDate", "position", "createdAt", "updatedAt")
+				.containsEntry("title", "テスト: 登録")
+				.containsEntry("listId", "doing")
+				.containsEntry("dueDate", "2026-12-31")
+				.containsEntry("position", expectedPosition);
+		long id = ((Number) card.get("id")).longValue();
+		assertThat(result.getResponse().getHeader("Location")).isEqualTo(LOCATION_PREFIX + id);
+
+		// 日時: UTC(末尾が Z)の ISO 8601。登録時は、作成日時と更新日時が同じ
+		String createdAt = (String) card.get("createdAt");
+		assertThat(createdAt).endsWith("Z");
+		assertThat((String) card.get("updatedAt")).isEqualTo(createdAt);
+
+		// DB の内容と照合する
+		Row row = selectRow(id);
+		assertThat(row.title()).isEqualTo("テスト: 登録");
+		assertThat(row.listId()).isEqualTo("doing");
+		assertThat(row.dueDate()).isEqualTo(LocalDate.of(2026, 12, 31));
+		assertThat(row.position()).isEqualTo(expectedPosition);
+		assertThat(row.createdAt().toInstant()).isEqualTo(Instant.parse(createdAt));
+		assertThat(row.updatedAt()).isEqualTo(row.createdAt());
+	}
+
+	@Test
+	void locationHeaderPointsToTheCreatedCard() throws Exception {
+		// 1. POST が 201 になり、Location ヘッダーが存在する
+		var result = postJson("{\"title\":\"テスト: Location\",\"listId\":\"todo\",\"dueDate\":\"2026-12-31\"}")
+				.andExpect(status().isCreated())
+				.andExpect(header().exists("Location"))
+				.andReturn();
+		String postBody = result.getResponse().getContentAsString(StandardCharsets.UTF_8);
+		long id = createdId(postBody);
+
+		// 2. 実際の応答ヘッダーから Location を取り出す。登録したカードの id に対応する絶対 URL である
+		String location = result.getResponse().getHeader("Location");
+		assertThat(URI.create(location).isAbsolute()).isTrue();
+		assertThat(location).isEqualTo(LOCATION_PREFIX + id);
+
+		// 3. 取得した Location の URL に、そのまま GET を送る
+		String fetched = mockMvc.perform(get(URI.create(location)))
+				.andExpect(status().isOk())
+				.andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+				.andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+
+		// 4. GET で返ったカードが、POST で返ったカードと一致する(JSON の文字列ではなく、項目ごとに比較する)
+		Map<String, Object> posted = JsonPath.read(postBody, "$");
+		Map<String, Object> got = JsonPath.read(fetched, "$");
+		assertThat(got).isEqualTo(posted);
+	}
+
+	@Test
+	void createdCardAppearsAtTheEndOfItsColumnInGet() throws Exception {
+		long first = createdId(postCreated("{\"title\":\"テスト: 末尾 1\",\"listId\":\"todo\"}"));
+		long second = createdId(postCreated("{\"title\":\"テスト: 末尾 2\",\"listId\":\"todo\"}"));
+
+		String column = getBody("/api/cards?listId=todo");
+		String all = getBody("/api/cards");
+
+		List<Long> columnIds = idsOf(column);
+		assertThat(columnIds.subList(columnIds.size() - 2, columnIds.size())).containsExactly(first, second);
+		assertThat(idsOf(all)).contains(first, second);
+		assertOrdered(all); // 既存の GET の並び順(列の順、position、id)が保たれている
+	}
+
+	// ---- 登録: position ----
+
+	@Test
+	void positionIsMaxPlusOneOfTheTargetColumn() throws Exception {
+		// 既存の最大値に依存しないよう、現在の最大値より十分大きい値のカードを先に追加する
+		int base = maxPosition("todo") + 1000;
+		insert("テスト: 最大の position", "todo", null, base);
+		List<Row> before = snapshot();
+
+		long first = createdId(postCreated("{\"title\":\"テスト: pos 1\",\"listId\":\"todo\"}"));
+		long second = createdId(postCreated("{\"title\":\"テスト: pos 2\",\"listId\":\"todo\"}"));
+
+		assertThat(selectRow(first).position()).isEqualTo(base + 1);
+		assertThat(selectRow(second).position()).isEqualTo(base + 2);
+		assertExistingRowsUnchanged(before);
+	}
+
+	@Test
+	void eachColumnHasItsOwnPosition() throws Exception {
+		int todoMax = maxPosition("todo");
+		int doingMax = maxPosition("doing");
+		int doneMax = maxPosition("done");
+		List<Row> before = snapshot();
+
+		long done = createdId(postCreated("{\"title\":\"テスト: done\",\"listId\":\"done\"}"));
+		long todo = createdId(postCreated("{\"title\":\"テスト: todo\",\"listId\":\"todo\"}"));
+
+		assertThat(selectRow(done).position()).isEqualTo(doneMax + 1);
+		assertThat(selectRow(todo).position()).isEqualTo(todoMax + 1);
+		assertThat(maxPosition("doing")).isEqualTo(doingMax); // 登録していない列は変わらない
+		assertExistingRowsUnchanged(before);
+	}
+
+	// ---- 登録: title、dueDate ----
+
+	static List<Arguments> jsonTitlesAndSavedTitles() {
+		// 1つ目は、JSON の中に書く title(\\u3000 は全角スペース、\\t はタブ、\\n は改行の JSON の書き方)
+		return List.of(
+				Arguments.of("  テスト: 空白  ", "テスト: 空白"),
+				Arguments.of("\\u3000テスト: 全角\\u3000", "テスト: 全角"),
+				Arguments.of("\\tテスト: タブ\\n", "テスト: タブ"),
+				Arguments.of("テスト: 内部 の\\u3000空白", "テスト: 内部 の\u3000空白")); // 内部の空白は残る
+	}
+
+	@ParameterizedTest
+	@MethodSource("jsonTitlesAndSavedTitles")
+	void createStoresTitleWithoutLeadingAndTrailingWhitespace(String jsonTitle, String expected) throws Exception {
+		long id = createdId(postCreated("{\"title\":\"" + jsonTitle + "\",\"listId\":\"todo\"}"));
+
+		assertThat(selectRow(id).title()).isEqualTo(expected);
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = {
+			"{\"title\":\"テスト: 期限の省略\",\"listId\":\"todo\"}",
+			"{\"title\":\"テスト: 期限 null\",\"listId\":\"todo\",\"dueDate\":null}" })
+	void createWithoutDueDateStoresNullAndKeepsTheField(String json) throws Exception {
+		String body = postCreated(json);
+
+		Map<String, Object> card = JsonPath.read(body, "$");
+		assertThat(card).containsEntry("dueDate", null); // 項目は省略されず、null で返る
+		assertThat(selectRow(createdId(body)).dueDate()).isNull();
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = { "2000-01-01", "2024-02-29", "0001-01-01", "9999-12-31" })
+	void createAcceptsPastAndBoundaryDueDates(String dueDate) throws Exception {
+		String body = postCreated(
+				"{\"title\":\"テスト: 期限 " + dueDate + "\",\"listId\":\"done\",\"dueDate\":\"" + dueDate + "\"}");
+
+		assertThat(JsonPath.<String>read(body, "$.dueDate")).isEqualTo(dueDate);
+		assertThat(selectRow(createdId(body)).dueDate()).isEqualTo(LocalDate.parse(dueDate));
+	}
+
+	@Test
+	void createAllowsTheSameTitleTwice() throws Exception {
+		long before = countCards();
+
+		long first = createdId(postCreated("{\"title\":\"テスト: 同名\",\"listId\":\"todo\"}"));
+		long second = createdId(postCreated("{\"title\":\"テスト: 同名\",\"listId\":\"todo\"}"));
+
+		assertThat(second).isNotEqualTo(first);
+		assertThat(selectRow(first).title()).isEqualTo(selectRow(second).title());
+		assertThat(countCards()).isEqualTo(before + 2);
+	}
+
+	@Test
+	void createIgnoresIdPositionTimestampsAndUnknownFields() throws Exception {
+		int expectedPosition = maxPosition("todo") + 1;
+		long beforeCount = countCards();
+
+		String body = postCreated("{\"title\":\"テスト: 無視\",\"listId\":\"todo\","
+				+ "\"id\":987654321,\"position\":987654321,"
+				+ "\"createdAt\":\"2000-01-01T00:00:00Z\",\"updatedAt\":\"2000-01-01T00:00:00Z\","
+				+ "\"foo\":\"bar\",\"nested\":{\"a\":1}}");
+
+		long id = createdId(body);
+		Row row = selectRow(id);
+		assertThat(id).isNotEqualTo(987654321L);
+		assertThat(row.position()).isEqualTo(expectedPosition); // サーバーが決めた値
+		assertThat(row.createdAt().toInstant()).isAfter(Instant.parse("2020-01-01T00:00:00Z"));
+		assertThat(row.updatedAt()).isEqualTo(row.createdAt());
+		assertThat(countCards()).isEqualTo(beforeCount + 1);
+	}
+
+	// ---- 登録: 不正な入力(400。何も保存されない) ----
+
+	static List<String> invalidCreateBodies() {
+		return List.of(
+				// title
+				"{\"listId\":\"todo\"}", // 欠落
+				"{\"title\":null,\"listId\":\"todo\"}",
+				"{\"title\":\"\",\"listId\":\"todo\"}",
+				"{\"title\":\"   \",\"listId\":\"todo\"}",
+				"{\"title\":\"\\u3000\",\"listId\":\"todo\"}", // 全角スペースだけ
+				"{\"title\":\"\\t\\n\",\"listId\":\"todo\"}", // タブと改行だけ
+				"{\"title\":\"\\u0000\",\"listId\":\"todo\"}", // NUL 文字
+				"{\"title\":\"a\\u0000b\",\"listId\":\"todo\"}",
+				"{\"title\":123,\"listId\":\"todo\"}", // 文字列以外
+				"{\"title\":true,\"listId\":\"todo\"}",
+				"{\"title\":[],\"listId\":\"todo\"}",
+				"{\"title\":{},\"listId\":\"todo\"}",
+				// listId
+				"{\"title\":\"a\"}", // 欠落
+				"{\"title\":\"a\",\"listId\":null}",
+				"{\"title\":\"a\",\"listId\":\"\"}",
+				"{\"title\":\"a\",\"listId\":\"abc\"}",
+				"{\"title\":\"a\",\"listId\":\"TODO\"}",
+				"{\"title\":\"a\",\"listId\":\" todo\"}",
+				"{\"title\":\"a\",\"listId\":1}",
+				// dueDate
+				"{\"title\":\"a\",\"listId\":\"todo\",\"dueDate\":\"\"}",
+				"{\"title\":\"a\",\"listId\":\"todo\",\"dueDate\":\"2026-02-30\"}",
+				"{\"title\":\"a\",\"listId\":\"todo\",\"dueDate\":\"0000-01-01\"}",
+				"{\"title\":\"a\",\"listId\":\"todo\",\"dueDate\":\"2026-12-1\"}",
+				"{\"title\":\"a\",\"listId\":\"todo\",\"dueDate\":\"2026-12-31T00:00:00\"}",
+				"{\"title\":\"a\",\"listId\":\"todo\",\"dueDate\":\"２０２６-１２-３１\"}", // 全角数字
+				"{\"title\":\"a\",\"listId\":\"todo\",\"dueDate\":20261231}",
+				// 本文
+				"{", "", "[]", "null", "123");
+	}
+
+	@ParameterizedTest
+	@MethodSource("invalidCreateBodies")
+	void createRejectsInvalidInputAndSavesNothing(String json) throws Exception {
+		List<Row> before = snapshot();
+
+		postJson(json).andExpect(status().isBadRequest());
+
+		assertThat(snapshot()).isEqualTo(before); // 件数も、すべての行の内容も変わらない
+	}
+
+	@Test
+	void createRejectsUnsupportedContentTypeAndSavesNothing() throws Exception {
+		List<Row> before = snapshot();
+
+		mockMvc.perform(post("/api/cards").contentType(MediaType.TEXT_PLAIN)
+				.content("{\"title\":\"a\",\"listId\":\"todo\"}"))
+				.andExpect(status().isUnsupportedMediaType());
+
+		assertThat(snapshot()).isEqualTo(before);
+	}
+
+	// ---- 登録のためのヘルパー ----
+
+	private org.springframework.test.web.servlet.ResultActions postJson(String json) throws Exception {
+		return mockMvc.perform(post("/api/cards").contentType(MediaType.APPLICATION_JSON).content(json));
+	}
+
+	/** 201 になることを確認して、応答の本文を返す。 */
+	private String postCreated(String json) throws Exception {
+		return postJson(json)
+				.andExpect(status().isCreated())
+				.andExpect(header().exists("Location"))
+				.andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+	}
+
+	private static long createdId(String body) {
+		return ((Number) JsonPath.read(body, "$.id")).longValue();
+	}
+
+	/** 列の position の最大値。カードがなければ -1。 */
+	private int maxPosition(String listId) {
+		return jdbcClient.sql("select coalesce(max(position), -1) from cards where list_id = :listId")
+				.param("listId", listId)
+				.query(Integer.class)
+				.single();
+	}
+
+	private long countCards() {
+		return jdbcClient.sql("select count(*) from cards").query(Long.class).single();
+	}
+
+	private Row selectRow(long id) {
+		return jdbcClient.sql("""
+				select id, title, list_id, due_date, position, created_at, updated_at
+				from cards where id = :id
+				""")
+				.param("id", id)
+				.query(CardApiTest::toRow)
+				.single();
+	}
+
+	/** すべての行を、id の順で取得する。登録の前後の比較に使う。 */
+	private List<Row> snapshot() {
+		return jdbcClient.sql("""
+				select id, title, list_id, due_date, position, created_at, updated_at
+				from cards order by id
+				""")
+				.query(CardApiTest::toRow)
+				.list();
+	}
+
+	/** 登録前から存在した行が、すべての項目で変わっていないことを確認する(新しい行は対象外)。 */
+	private void assertExistingRowsUnchanged(List<Row> before) {
+		List<Long> beforeIds = before.stream().map(Row::id).toList();
+		assertThat(snapshot().stream().filter(row -> beforeIds.contains(row.id())).toList())
+				.isEqualTo(before);
+	}
+
+	private static Row toRow(java.sql.ResultSet rs, int rowNumber) throws java.sql.SQLException {
+		return new Row(
+				rs.getLong("id"),
+				rs.getString("title"),
+				rs.getString("list_id"),
+				rs.getObject("due_date", LocalDate.class),
+				rs.getInt("position"),
+				rs.getObject("created_at", OffsetDateTime.class),
+				rs.getObject("updated_at", OffsetDateTime.class));
 	}
 
 	/** 3列に3行ずつ追加する。戻り値は、列ごとの、期待する並び順(position、id の順)の id の一覧。 */

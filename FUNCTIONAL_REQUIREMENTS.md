@@ -2,6 +2,8 @@
 
 本書は、[REQUIREMENTS.md](./REQUIREMENTS.md)(要件定義書本体)から分割した、機能要件・完了条件(受け入れ基準)・ユースケースの詳細である。
 
+> **本書の適用範囲:** 本書の機能要件(F1〜F9)・完了条件(No.1〜29)・ユースケースは、**現行アプリ(`index.html`。localStorage 版)**を対象とする。React 版(`frontend/`)は、カードの読み取り表示と新規登録を実装している(新規登録は、F2 の追加と、F8 の追加時の期限の指定に相当。Issue #13)。React 版の画面の仕様は [SCREEN_DESIGN.md](./SCREEN_DESIGN.md) の S1-R、登録 API の仕様は [API_DESIGN.md](./API_DESIGN.md) の「9」を参照する。React 版の登録の完了条件は Issue #13 に記載しており、本書の No.1〜29 には含めない。それ以外の機能は、React 版では未移植である。
+
 | 関連ドキュメント | 内容 |
 |---|---|
 | [REQUIREMENTS.md](./REQUIREMENTS.md) | プロジェクト概要・非機能要件・制約事項・将来拡張候補 |

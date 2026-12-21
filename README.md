@@ -14,24 +14,26 @@ ToDo・進行中・完了の3列でタスクを管理する、カンバン方式
 | 項目 | 現行アプリ(localStorage 版) | React 版 |
 |---|---|---|
 | 場所 | `index.html` / `script.js` / `style.css` | `frontend/` |
-| できること | カードの追加・編集・削除・移動などの操作 | **読み取り専用**(カードの表示だけ) |
-| データの保存先 | ブラウザの localStorage | PostgreSQL(REST API 経由で読み取る) |
+| できること | カードの追加・編集・削除・移動などの操作 | **表示と登録**(カードの表示と、各列からの新規登録。編集・削除などは未実装) |
+| データの保存先 | ブラウザの localStorage | PostgreSQL(REST API 経由で読み取り・登録する) |
 | 起動 | `index.html` をブラウザで開く | データベース、backend、frontend の起動が必要 |
 
-## 機能の実装状況(2026-12-08時点)
+## 機能の実装状況(2026-12-18時点)
 
 ### 画面
 
 | 機能 | 現行アプリ | React 版 |
 |---|---|---|
 | 3列表示 | 実装済み | 実装済み(列ごとの件数も表示) |
-| カードの追加・編集・削除 | 実装済み | 未実装 |
+| カードの追加(登録) | 実装済み | 実装済み(各列の登録フォーム。Issue #13) |
+| カードの編集・削除 | 実装済み | 未実装 |
 | 矢印ボタンでの列の移動 | 実装済み | 未実装 |
 | ドラッグ&ドロップでの移動・並べ替え | 実装済み | 未実装 |
 | 期限の表示 | 実装済み | 実装済み |
-| 期限の設定・変更・削除 | 実装済み | 未実装 |
+| 期限の設定(追加時) | 実装済み | 実装済み(登録フォームの期限欄) |
+| 期限の変更・削除 | 実装済み | 未実装 |
 | 期限切れの強調 | 実装済み | 未実装 |
-| データの保存 | 実装済み(自動保存) | 未実装(読み取りのみ) |
+| データの保存 | 実装済み(自動保存) | 登録したカードは PostgreSQL に保存される(編集・削除は未実装) |
 | 読み込み中・エラー・0件の表示 | (通信しないため対象外) | 実装済み |
 
 ### REST API(`backend/`)
@@ -39,7 +41,8 @@ ToDo・進行中・完了の3列でタスクを管理する、カンバン方式
 | 操作 | 状況 |
 |---|---|
 | カードの一覧取得、列(`listId`)での絞り込み、1件取得 | 実装済み |
-| カードの登録・更新・削除 | 未実装 |
+| カードの登録(`POST /api/cards`) | 実装済み |
+| カードの更新・削除 | 未実装 |
 
 完了条件と画面の詳細は、[FUNCTIONAL_REQUIREMENTS.md](./FUNCTIONAL_REQUIREMENTS.md) と [SCREEN_DESIGN.md](./SCREEN_DESIGN.md) を参照する。
 
@@ -100,10 +103,10 @@ AIcourse/
 
 - [REQUIREMENTS.md](./REQUIREMENTS.md) — 要件定義書(プロジェクト概要・非機能要件・制約事項・将来拡張候補)
 - [FUNCTIONAL_REQUIREMENTS.md](./FUNCTIONAL_REQUIREMENTS.md) — 機能要件・受け入れ基準・ユースケース
-- [SCREEN_DESIGN.md](./SCREEN_DESIGN.md) — 画面設計(現行アプリ: localStorage 版の S1・D1・D2、React 版: 読み取り専用の S1-R)
-- [DATABASE_DESIGN.md](./DATABASE_DESIGN.md) — データ保存方式(localStorage)・データ構造、PostgreSQL のテーブル設計(現行アプリとは未連携。React 版が読み取りのみ連携)
+- [SCREEN_DESIGN.md](./SCREEN_DESIGN.md) — 画面設計(現行アプリ: localStorage 版の S1・D1・D2、React 版: 表示と登録の S1-R)
+- [DATABASE_DESIGN.md](./DATABASE_DESIGN.md) — データ保存方式(localStorage)・データ構造、PostgreSQL のテーブル設計(現行アプリとは未連携。React 版が読み取りと登録で連携)
 - [TECH_STACK.md](./TECH_STACK.md) — 使用技術・バージョンとその役割
-- [API_DESIGN.md](./API_DESIGN.md) — カードの読み取り API(一覧取得、`listId` による列の絞り込み、1件取得)の設計
+- [API_DESIGN.md](./API_DESIGN.md) — カードの API の設計(読み取り: 一覧取得、`listId` による列の絞り込み、1件取得。登録: `POST /api/cards`)
 - [db/schema.sql](./db/schema.sql) — PostgreSQL の `cards` テーブルを作成する SQL(手動で実行する)
 - [db/seed.sql](./db/seed.sql) — 動作確認用のテストデータを投入する SQL(手動で実行する)
 
@@ -115,15 +118,25 @@ AIcourse/
 - [Issue テンプレート](./.github/ISSUE_TEMPLATE/task.md) — Issue を作成するときの形式
 - [Pull Request テンプレート](./.github/pull_request_template.md) — Pull Request を作成するときの形式
 
-## 現在の状況(2026-12-07 の作業時点)
+## 現在の状況(2026-12-20 に更新。各項目の日付に注意)
 
+- **2026-12-18 時点(Issue #13)**: カードの登録(`POST /api/cards`)と、React 版の各列の登録フォームを実装した。更新・削除は未実装。以下の項目のうち、日付つきの記録(2026-12-05〜12-07)は、当時の状態であり、現在の状態とは異なる場合がある。
+- **2026-12-19 時点(Issue #13 の最終検証)**: backend の自動テストは 8 クラス 264 件で、失敗 0、エラー 0、スキップ 0 だった。**単一の全件実行ではなく、接続先の違う 2 回の実行の合計**である。
+  - A: `card` パッケージの 6 クラス 259 件。DB 接続先を `kanban_test` とする環境設定で実行した。
+  - B: `DatabaseConnectionTest` と `KanbanBackendApplicationTests` の 2 クラス 5 件。`DB_NAME` など、接続先やテストの実行条件を上書きする環境変数を設定せずに実行した。
+  - A の前に、安全確認のため、`CardApiEmptyDatabaseTest` だけ(4 件。A0)を実行した。A0 の 4 件は A の 259 件に含まれ、**264 件には重複して加算していない**。
+  - 通常のデータベース `kanban` は、件数・内容とも変わらず、IDENTITY の状態(`last_value`、`is_called`)も **`332/true` のまま**変わらなかった。
+  - テスト専用の `kanban_test` は、`cards` が 0 件のままだった。一方、IDENTITY の状態は **`80/true` から `182/true` に進んだ**(A のテスト(`CardApiTest` を含む)が `kanban_test` に行を追加して取り消したため。進行は許容している)。`kanban` の IDENTITY は進まず、`kanban_test` の IDENTITY は進んだ、という違いがある。
+  - frontend は、型チェック(`tsc -b`)、lint(oxlint)、ビルド(`vite build`)が、いずれも終了コード 0 だった。lint の警告 1 件(`src/App.tsx:68:5`、`react(set-state-in-effect)`)は、修正も抑制もせず、残っている。
+  - 画面確認では、進行中列と完了列でのタイトル欄の Enter による登録に成功した。**400 の拒否の表示(S1)と、500 などの表示(S4)の画面確認は、未実施・未確認**である。415 の画面確認(S2)は、省略した。
+  - 確認の内訳は、[API_DESIGN.md](./API_DESIGN.md) の「9.12」と、[SCREEN_DESIGN.md](./SCREEN_DESIGN.md) の S1-R を参照する。下の「71 件」は、Issue #7〜#9 の時点の記録である。
 - 現行の画面(`index.html`)は、引き続き **localStorage** にデータを保存する。PostgreSQL は使っていない。
-- **React 版の画面(`frontend/`。React + Vite + TypeScript + Tailwind CSS)を追加した(Issue #9)。** `GET /api/cards` で取得したカードを、3 列に**表示するだけ**である(追加・編集・削除・ドラッグ&ドロップ・並べ替え・期限切れの強調は未実装)。現行の `index.html` とは別のもので、現行アプリは変更していない。ブラウザでの目視確認(表示、読み込み中、通信失敗、0 件、backend 停止時の HTTP 502 の表示)は済み。**HTTP 500 の表示は未確認**。5173(frontend)と 8080(backend)の競合時の動作(別ポートで起動せず、終了コード 1 で終了)は、実際に確認した。手順は、下の「フロントエンド(React + Vite)の開発手順」。
+- **React 版の画面(`frontend/`。React + Vite + TypeScript + Tailwind CSS)を追加した(Issue #9)。** `GET /api/cards` で取得したカードを、3 列に表示する(Issue #9 の時点では表示するだけで、追加・編集・削除・ドラッグ&ドロップ・並べ替え・期限切れの強調は未実装だった。**2026-12-18 時点で、追加(登録)は実装済み**(Issue #13)。編集・削除・ドラッグ&ドロップ・並べ替え・期限切れの強調は未実装)。現行の `index.html` とは別のもので、現行アプリは変更していない。ブラウザでの目視確認(表示、読み込み中、通信失敗、0 件、backend 停止時の HTTP 502 の表示)は済み。**HTTP 500 の表示は未確認**。5173(frontend)と 8080(backend)の競合時の動作(別ポートで起動せず、終了コード 1 で終了)は、実際に確認した。手順は、下の「フロントエンド(React + Vite)の開発手順」。
 - カードの**読み取り API**(一覧取得、`listId` による列の絞り込み、1件取得)を実装した(Controller・Service・Repository の 3 層)。通常の自動テストは 71 件が成功し、実際の HTTP 通信 21 ケースも成功した。カードが 0 件の場合の確認は、テスト専用データベース `kanban_test` を使う空 DB 専用テスト 4 件(別に実行)で成功した。2026-12-04 には、`kanban_test` に接続した Spring Boot への実際の HTTP 通信 4 ケースでも、200 と空の配列 `[]` を確認した。確認方法ごとの内訳は [API_DESIGN.md](./API_DESIGN.md) の「8.4 確認の状況(2026-12-03)」と「8.5 確認の状況(2026-12-04)」。backend のテストは、Issue #9 の作業後の 2026-12-06 にも再実行し(backend は無変更)、同じ結果(成功 71 件、失敗 0、エラー 0、スキップ 2。終了コード 0)だった。ログの警告 1 件の内容と、スキップの正確な理由は、未確認。
 - `cards` テーブルには、`db/seed.sql` で投入したサンプルデータ5件を、今後の学習と確認に活用するため残している(2026-12-03 の時点も、2026-12-04 の確認でも5件で、内容は変わっていない。今後の操作で変わる)。テスト専用の空のデータベース `kanban_test` も作成した。
-- 2026-12-05 に、React 版の表示確認のため、SQL で試験データ 3 件(id 156、157、158。タイトルは「確認用: 〜」)を追加した。**現時点の `cards` は 8 件(サンプル 5 件 + 試験データ 3 件)である。** 試験データは、`db/seed.sql` のサンプルとは別のもので、削除せずに残している(今後の操作で変わる)。
+- 2026-12-05 に、React 版の表示確認のため、SQL で試験データ 3 件(id 156、157、158。タイトルは「確認用: 〜」)を追加した。**2026-12-05 時点の `cards` は 8 件(サンプル 5 件 + 試験データ 3 件)だった。** その後の動作確認で、テストカードを登録しており、現在の件数は 8 件より多い(件数は操作で変わるため、ここには書かない)。 試験データは、`db/seed.sql` のサンプルとは別のもので、削除せずに残している(今後の操作で変わる)。
 - **PostgreSQL のポート(5432 番)は、現在、すべてのネットワークインターフェースに公開されている。** 使う前に、下の「セキュリティ上の注意」を読むこと。
-- **登録・更新・削除の API は未実装。フロントエンドとバックエンドの連携は、読み取り(React 版の表示)のみ。**
+- **登録の API(`POST /api/cards`)は実装済み(Issue #13)。更新・削除の API は未実装。フロントエンドとバックエンドの連携は、読み取りと登録(React 版の表示と登録フォーム)のみ。**
 
 ## セキュリティ上の注意(PostgreSQL のポート公開)
 
@@ -144,7 +157,7 @@ AIcourse/
 ```powershell
 docker compose up -d --wait   # PostgreSQL 16 を起動(healthy まで待つ)
 cd backend
-# 通常の自動テストは、ここでは実行しない。接続先の事前確認を通すため、下の「テストの実行」の節の手順に従う
+# 自動テストは、ここでは実行しない。接続先の事前確認を通すため、下の「テストの実行」の節の「推奨する実行手順(2 段階)」に従う
 .\gradlew.bat bootRun --args='--server.address=127.0.0.1'   # 起動(http://127.0.0.1:8080/actuator/health)
 ```
 
@@ -288,11 +301,13 @@ finally { $OutputEncoding = $savedOutputEncoding }   # 成功・失敗にかか�
 
 > 表記は、前の節の凡例のとおり(**[実行済み]** と **[この形では未実行]**)。
 
+> **2026-12-19 の更新:** 現在の推奨は、下の「推奨する実行手順(2 段階)」である。この節の表と、「通常のテスト」「空 DB 専用テスト」の手順・記録は、Issue #7(2026-12-03)時点のもので、**履歴として残している**。「通常のテスト」(旧手順)は、現在は推奨しない(理由は、その節の冒頭)。
+
 | | 通常のテスト | 空 DB 専用テスト |
 |---|---|---|
 | 接続先 | `kanban`(`localhost:5432`) | `kanban_test`(`DB_NAME` で指定) |
 | 環境変数 | すべて未設定のまま | `DB_NAME` と `RUN_EMPTY_DB_TEST` を、そのシェルの中だけで設定し、終了後に必ず元に戻す |
-| 対象 | すべてのテスト(空 DB 専用テストは、スキップされる) | `CardApiEmptyDatabaseTest` だけ |
+| 対象 | すべてのテスト(空 DB 専用テストは、スキップされる) | `CardApiEmptyDatabaseTest`(4 件。この節の手順の対象)。Issue #13 で追加した `CardCreateEmptyDatabaseTest`(5 件)は、この節の手順の対象外で、「推奨する実行手順」の A で実行する |
 
 #### 事前確認(各手順の最初に必ず実行する。1 回だけ定義して、使い回す)
 
@@ -305,7 +320,7 @@ finally { $OutputEncoding = $savedOutputEncoding }   # 成功・失敗にかか�
 
 確認できない項目がある場合(ファイルを読めない、Docker が応答しないなど)も、問題として扱う。
 
-**この事前確認は、`DB_PORT` が未設定で、公開ポートが 5432 番であること(既定の構成)を前提にしている。** 5433 番など、別のポートを使っている場合は、この節の手順は使えない(テストを実行せずに止まる)。通常のテストは、既定の 5432 番に戻したうえで、この節に従う(「ホスト側ポートの変更」の「既定の 5432 番に戻す方法」を参照)。
+**この事前確認は、`DB_PORT` が未設定で、公開ポートが 5432 番であること(既定の構成)を前提にしている。** 5433 番など、別のポートを使っている場合は、この節の手順は使えない(テストを実行せずに止まる)。通常のテストは、既定の 5432 番に戻したうえで、この節に従う(「ホスト側ポートの変更」の「既定の 5432 番に戻す方法」を参照)。**この事前確認は、`DB_NAME` などの環境変数が未設定であることも確認するため、環境変数を設定する前に実行する**(「推奨する実行手順」では、事前確認のあとで設定する)。
 
 **[この形では未実行]**(同じ趣旨の確認は、2026-12-03 に、別のスクリプトで実行済み。個別の `docker inspect` も実行済み)
 
@@ -364,7 +379,219 @@ function Test-TestConnectionTarget {
 - 実際に接続したデータベースの名前は、この関数では確認しない(通常のテストでは `DatabaseConnectionTest` が `kanban` であることを、空 DB 専用テストではテスト自身が `kanban_test` であることを、実行時に確認する)。
 - 確認できない項目は、問題として扱い、テストを実行しない(安全側の判定)。
 
+#### 推奨する実行手順(2 段階。Issue #13 の最終検証で実行した形に基づく)
+
+> **現在は、この手順を推奨する。** 下の「通常のテスト」(1 回で全件を実行する旧手順)は、通常のデータベース `kanban` に接続する `CardApiTest` も実行するため、**`kanban` の IDENTITY の状態(`last_value`、`is_called`)が進む**。この手順は、`kanban` の IDENTITY を進めないために、テストを 2 回に分ける。
+
+| 実行 | 対象 | 設定する環境変数 | 接続先 | 件数(2026-12-19) |
+|---|---|---|---|---|
+| A | `com.example.kanban.card.*`(6 クラス) | `DB_NAME=kanban_test`、`RUN_EMPTY_DB_TEST=true`。そのシェルの中だけで設定し、`finally` で、実行前の状態に必ず戻す | DB 接続先を `kanban_test` とする環境設定 | 259 件 |
+| B | `DatabaseConnectionTest`、`KanbanBackendApplicationTests`(2 クラス) | なし。ここでの「なし」は、`DB_NAME` など、接続先やテストの実行条件を上書きする環境変数(事前確認の関数が確認する対象)が未設定という意味に限る | 環境変数なし(既定は `kanban`) | 5 件 |
+
+- A の 6 クラスには、実際に `kanban_test` へ接続するテストと、Service を差し替えるテスト、単体テストが含まれる。**6 クラスすべてが `kanban_test` に接続した、という意味ではない。**
+- B で実際に `kanban` に接続したことは、`DatabaseConnectionTest` が実行時に `current_database()` で確認する。
+- 264 件は、**接続先の違う 2 回の実行の合計**で、単一の全件実行ではない。A の前に実行した A0(`CardApiEmptyDatabaseTest` だけ。4 件)は、A に含まれ、重複して加算していない。
+- **クラス構成と件数(2026-12-19 時点の期待値):** A は、`CardApiEmptyDatabaseTest`(4)、`CardApiEmptyListTest`(14)、`CardApiTest`(74)、`CardCreateControllerTest`(56)、`CardCreateEmptyDatabaseTest`(5)、`CardServiceTest`(106)の 6 クラス 259 件。B は、`DatabaseConnectionTest`(4)、`KanbanBackendApplicationTests`(1)の 2 クラス 5 件。不足、重複、想定外のクラス、クラスごとの件数の不一致があれば、成功と判定しない。**テストを追加・削除したら、コードの `-ExpectedCounts` と、この記述を見直す。**
+- `kanban_test` の IDENTITY は、A で進む(許容する)。`kanban` の IDENTITY は、進まない。
+
+**前提**
+- `kanban_test` が作成済みで、`cards` が 0 件であること(「テスト専用データベース `kanban_test` の作成」)。
+- IDENTITY のシーケンス名が、PostgreSQL の既定の `cards_id_seq` であること。異なる場合は、実行前の状態を取得できず、テストを実行しない。
+
+**手順(一般向け。構文は確認したが、実際の動作は未確認 [この形では未実行])**
+1. 上の「事前確認」の関数を、環境変数を設定する前に実行する(コードの中で実行される)。1 つでも問題があれば、テストを実行しない。
+2. `kanban_test` が存在し、`cards` が 0 件であることを確認する(コードの中で確認される)。確認できなければ、テストを実行しない。
+3. `kanban` と `kanban_test` の件数・内容(MD5)・IDENTITY の状態を、実行前に、読み取り専用トランザクションの SELECT で記録する(コードの中で実行される)。取得できない場合や、出力が想定と異なる場合は、テストを実行しない。
+4. **A を実行する(ブロック 2)。** `cleanTest test` に `--no-build-cache` を付ける。Gradle の出力で、`test` タスクが実際に実行されたことを確認する。**`UP-TO-DATE`、`FROM-CACHE`、`NO-SOURCE` を、新しいテスト実行の成功として扱わない。** 終了コードと結果 XML(クラス構成、件数、失敗、エラー、スキップ)を確認する。環境変数は、`finally` で、実行前の状態に必ず戻す。
+5. A の終了後に、`kanban` の件数・内容・IDENTITY の状態が実行前と同じであること、`kanban_test` の `cards` が 0 件のままであることを確認する(IDENTITY の進行は許容する)。
+6. **A の結果(ブロック 2 が表示する集計)を、控えとして残してから、B に進む。** B の `cleanTest` は、A の結果 XML を削除する。**A に異常があれば、B には進まず、原因を確認する。**
+7. **B を実行する(ブロック 3)。** 環境変数は設定しない。手順 4・5 と同じ確認を行う。
+
+次の 3 つのコードブロックを、順に、**別々に**貼り付けて実行する。**ブロック 2(A)は、結果を表示して止まる。A の結果を確認し、記録を残してから、ブロック 3(B)を別に実行する。自動では、B に進まない。**
+
+**ブロック 1: 共通の関数の定義(定義だけで、テストは実行しない)**
+
+```powershell
+# ---- ブロック 1: 共通の関数の定義(リポジトリのルートで、事前確認の関数と同じシェルに貼り付ける。定義だけで、テストは実行しない) ----
+function Get-DbSnapshot([string]$dbName) {
+  # 読み取り専用トランザクション(BEGIN TRANSACTION READ ONLY ... COMMIT)の中の SELECT だけを実行する。
+  # 前提: IDENTITY のシーケンス名が、PostgreSQL の既定の cards_id_seq であること。異なる場合は取得できず、$null を返す(テストを実行しない)
+  # 戻り値: 「件数|内容の MD5|IDENTITY の状態(last_value/is_called)」。psql の終了コードが 0 でない場合、
+  #         または出力が想定の形(1 行。読み取り専用トランザクションであることを含む)でない場合は、$null を返す
+  $sql = "BEGIN TRANSACTION READ ONLY; select (select count(*) from cards) || '|' || coalesce((select md5(string_agg(c::text, '|' order by c.id)) from cards c), '-') || '|' || (select format('%s/%s', last_value, is_called) from cards_id_seq) || '|' || current_setting('transaction_read_only'); COMMIT;"
+  $out = docker compose exec -T db psql -U kanban -d $dbName -q -v ON_ERROR_STOP=1 -At -c $sql
+  if ($LASTEXITCODE -ne 0) { return $null }
+  $dataLines = @(@($out) | ForEach-Object { "$_" } | Where-Object { $_ -match '^\d+\|([0-9a-f]{32}|-)\|\d+/(true|false)\|on$' })
+  if ($dataLines.Count -ne 1) { return $null }
+  return ($dataLines[0] -replace '\|on$', '')
+}
+
+function Get-TestResultRows([datetime]$startedAt) {
+  # backend\build\test-results\test の結果 XML を、クラスごとに集計する(Total は、スキップした件数を含む)
+  $files = @(Get-ChildItem backend\build\test-results\test\TEST-*.xml -ErrorAction SilentlyContinue)
+  return @($files | ForEach-Object {
+    $s = ([xml](Get-Content $_.FullName -Raw -Encoding UTF8)).testsuite
+    [pscustomobject]@{
+      Class   = ($s.name -split '\.')[-1]
+      Total   = [int]$s.tests
+      Skipped = [int]$s.skipped
+      Failed  = [int]$s.failures
+      Errors  = [int]$s.errors
+      Fresh   = ($_.LastWriteTime -ge $startedAt.AddSeconds(-2))     # 今回の実行で作られた XML か
+    }
+  })
+}
+
+function Invoke-TestRun {
+  param(
+    [string]$Label,             # 'A' または 'B'
+    [string[]]$TestFilters,     # --tests に渡すクラス名またはパターン
+    [hashtable]$TestEnv,        # このシェルの中だけで設定する環境変数(B は空)
+    [hashtable]$ExpectedCounts  # 期待するクラスと件数(2026-12-19 時点。テストを追加・削除したら、見直す)
+  )
+  $problems = New-Object System.Collections.Generic.List[string]
+  $rows = @()
+  $expectedTotal = ($ExpectedCounts.Values | Measure-Object -Sum).Sum
+
+  # 1. 事前確認(環境変数を設定する前に行う)
+  if (-not (Get-Command Test-TestConnectionTarget -CommandType Function -ErrorAction SilentlyContinue)) {
+    Write-Host "事前確認の関数 Test-TestConnectionTarget が定義されていません。テストを実行しません。"
+    return [pscustomobject]@{ Ok = $false; Rows = $rows }
+  }
+  $connectionProblems = @(Test-TestConnectionTarget)
+  if ($connectionProblems.Count -gt 0) {
+    Write-Host "意図した接続先であることを確認できないため、テストを実行しません:"
+    $connectionProblems | ForEach-Object { Write-Host "  - $_" }
+    return [pscustomobject]@{ Ok = $false; Rows = $rows }
+  }
+
+  # 2. 実行前の状態(読み取り専用): kanban_test が存在し cards が 0 件であること。kanban の件数・内容・IDENTITY の状態を記録する
+  $kanbanBefore = Get-DbSnapshot 'kanban'
+  $testDbBefore = Get-DbSnapshot 'kanban_test'
+  if ($null -eq $kanbanBefore -or $null -eq $testDbBefore) {
+    Write-Host "実行前の状態を取得できません(kanban_test が存在しない場合、出力が想定と異なる場合を含む)。テストを実行しません"
+    return [pscustomobject]@{ Ok = $false; Rows = $rows }
+  }
+  if (($testDbBefore -split '\|')[0] -ne '0') {
+    Write-Host "kanban_test の cards が 0 件ではありません($testDbBefore)。テストを実行しません"
+    return [pscustomobject]@{ Ok = $false; Rows = $rows }
+  }
+  Write-Host "実行前 kanban     : $kanbanBefore"
+  Write-Host "実行前 kanban_test: $testDbBefore"
+
+  # 3. テストの実行。環境変数は、設定前の値を保存し、成功・失敗にかかわらず finally で元に戻す
+  $saved = @{}
+  foreach ($k in @($TestEnv.Keys)) { $saved[$k] = [Environment]::GetEnvironmentVariable($k, 'Process') }
+  $gradleArgs = @('cleanTest', 'test') + @($TestFilters | ForEach-Object { '--tests'; $_ }) + @('--no-build-cache', '--console=plain')
+  $gradleExit = $null
+  $runStartedAt = Get-Date
+  Push-Location backend
+  try {
+    foreach ($k in @($TestEnv.Keys)) { [Environment]::SetEnvironmentVariable($k, $TestEnv[$k], 'Process') }
+    .\gradlew.bat @gradleArgs | Tee-Object -Variable gradleOut | Out-Host
+    $gradleExit = $LASTEXITCODE
+  }
+  finally {
+    Pop-Location
+    foreach ($k in @($TestEnv.Keys)) { [Environment]::SetEnvironmentVariable($k, $saved[$k], 'Process') }
+  }
+  Write-Host "Gradle の終了コード: $gradleExit"
+  foreach ($k in @($TestEnv.Keys)) { Write-Host ("復元後: $k = " + $(if ([Environment]::GetEnvironmentVariable($k, 'Process')) { '設定あり' } else { '未設定' })) }
+
+  # 4. 判定: 次の問題が 1 つでもあれば、成功と判定しない
+  if ($null -eq $gradleExit -or $gradleExit -ne 0) { $problems.Add("Gradle の終了コードが 0 ではありません($gradleExit)") }
+  # test タスクが、実際に実行されたこと(UP-TO-DATE、FROM-CACHE、NO-SOURCE、SKIPPED は、新しいテスト実行の成功として扱わない)
+  $testTaskLines = @($gradleOut | ForEach-Object { "$_" } | Where-Object { $_ -match '^> Task :test(\s|$)' })
+  if ($testTaskLines.Count -lt 1) { $problems.Add("test タスクの実行を、Gradle の出力から確認できません") }
+  elseif (@($testTaskLines | Where-Object { $_ -match 'UP-TO-DATE|FROM-CACHE|NO-SOURCE|SKIPPED' }).Count -gt 0) { $problems.Add("test タスクが実行されていません: $($testTaskLines -join ' / ')") }
+  $rows = @(Get-TestResultRows $runStartedAt)
+  if ($rows.Count -eq 0) { $problems.Add("結果の XML がありません") }
+  $rows | Format-Table -AutoSize | Out-Host
+  $total   = ($rows | Measure-Object -Property Total   -Sum).Sum
+  $skipped = ($rows | Measure-Object -Property Skipped -Sum).Sum
+  $failed  = ($rows | Measure-Object -Property Failed  -Sum).Sum
+  $errors  = ($rows | Measure-Object -Property Errors  -Sum).Sum
+  Write-Host "実行 ${Label}: Total $total / スキップ $skipped / 失敗 $failed / エラー $errors(期待 Total $expectedTotal)"
+  if (@($rows | Where-Object { -not $_.Fresh }).Count -gt 0) { $problems.Add("今回の実行結果であることを確認できない XML があります") }
+  if ($failed -gt 0 -or $errors -gt 0) { $problems.Add("失敗またはエラーがあります") }
+  if ($skipped -gt 0) { $problems.Add("スキップがあります。スキップは成功ではありません") }
+  if ($total -ne $expectedTotal) { $problems.Add("Total が期待($expectedTotal)と一致しません($total)") }
+
+  # クラス構成の照合: 不足、重複、想定外のクラス、クラスごとの件数の不一致は、成功と判定しない
+  $actualNames   = @($rows | ForEach-Object { $_.Class })
+  $expectedNames = @($ExpectedCounts.Keys)
+  $duplicated    = @($actualNames | Group-Object | Where-Object { $_.Count -gt 1 } | ForEach-Object { $_.Name })
+  $missing       = @($expectedNames | Where-Object { $actualNames -notcontains $_ })
+  $unexpected    = @($actualNames | Where-Object { $expectedNames -notcontains $_ } | Select-Object -Unique)
+  if ($duplicated.Count -gt 0) { $problems.Add("結果 XML が重複しているクラスがあります: $($duplicated -join ', ')") }
+  if ($missing.Count -gt 0) { $problems.Add("結果 XML がないクラスがあります: $($missing -join ', ')") }
+  if ($unexpected.Count -gt 0) { $problems.Add("想定外のクラスがあります: $($unexpected -join ', ')") }
+  foreach ($r in $rows) {
+    if ($ExpectedCounts.ContainsKey($r.Class) -and $r.Total -ne $ExpectedCounts[$r.Class]) { $problems.Add("$($r.Class) の件数が期待($($ExpectedCounts[$r.Class]))と一致しません($($r.Total))") }
+  }
+
+  # 5. 実行後の状態(読み取り専用): kanban は、件数・内容・IDENTITY の状態のすべてが実行前と同じであること。
+  #    kanban_test は、cards が 0 件のままであること(IDENTITY の進行は許容する。値は記録する)
+  $kanbanAfter = Get-DbSnapshot 'kanban'
+  $testDbAfter = Get-DbSnapshot 'kanban_test'
+  Write-Host "実行後 kanban     : $kanbanAfter"
+  Write-Host "実行後 kanban_test: $testDbAfter"
+  if ($null -eq $kanbanAfter -or $kanbanAfter -ne $kanbanBefore) { $problems.Add("kanban の件数・内容・IDENTITY の状態が、実行前と同じであることを確認できません") }
+  if ($null -eq $testDbAfter -or ($testDbAfter -split '\|')[0] -ne '0') { $problems.Add("kanban_test の cards が 0 件のままであることを確認できません") }
+
+  if ($problems.Count -eq 0) { Write-Host "実行 $Label は、成功と判定した。" }
+  else { Write-Host "実行 $Label は、成功とは判定できません:"; $problems | ForEach-Object { Write-Host "  - $_" } }
+  return [pscustomobject]@{ Ok = ($problems.Count -eq 0); Rows = $rows }
+}
+```
+
+**ブロック 2: 実行 A(結果を表示して停止する)**
+
+```powershell
+# ---- ブロック 2: 実行 A(card パッケージのテスト。DB 接続先を kanban_test とする環境設定)。ここで停止する ----
+# 期待するクラスと件数は、2026-12-19 時点のもの。テストを追加・削除したら、見直す
+$resultA = Invoke-TestRun -Label 'A' -TestFilters @('com.example.kanban.card.*') -TestEnv @{ DB_NAME = 'kanban_test'; RUN_EMPTY_DB_TEST = 'true' } -ExpectedCounts @{
+  CardApiEmptyDatabaseTest    = 4
+  CardApiEmptyListTest        = 14
+  CardApiTest                 = 74
+  CardCreateControllerTest    = 56
+  CardCreateEmptyDatabaseTest = 5
+  CardServiceTest             = 106
+}
+"---- A の結果(集計)。この表示を、控えとして残してください ----"
+$resultA.Rows | Format-Table -AutoSize
+"A の判定: Ok = $($resultA.Ok)"
+"ここで停止します。A の結果を確認し、記録を残してから、B のコードブロックを(別に)実行してください。A に異常がある場合は、B に進まないでください"
+```
+
+**ブロック 3: 実行 B(A の結果を記録したあとに、別に実行する)**
+
+```powershell
+# ---- ブロック 3: 実行 B(環境変数なし)。A に異常がなく、A の結果を記録したあとだけ、別に実行する ----
+# B の cleanTest は、A の結果 XML を削除する。A の集計の記録を、先に残しておくこと
+if ($null -eq $resultA -or -not $resultA.Ok) {
+  "A の結果がないか、A に異常があります。B には進みません"
+}
+else {
+  # 期待するクラスと件数は、2026-12-19 時点のもの。テストを追加・削除したら、見直す
+  $resultB = Invoke-TestRun -Label 'B' -TestFilters @('com.example.kanban.DatabaseConnectionTest', 'com.example.kanban.KanbanBackendApplicationTests') -TestEnv @{} -ExpectedCounts @{
+    DatabaseConnectionTest        = 4
+    KanbanBackendApplicationTests = 1
+  }
+  "---- B の結果(集計) ----"
+  $resultB.Rows | Format-Table -AutoSize
+  "B の判定: Ok = $($resultB.Ok)"
+}
+```
+
+**実際に実行した形と、一般向けの手順の区別**
+- 2026-12-19 の最終検証では、ラッパーのダウンロードを避けるため、**ローカルにある展開済みの Gradle を直接起動した。**
+- 付けたオプションは、`cleanTest test --no-build-cache --no-daemon --offline --console=plain` で、`--tests` は、A が `"com.example.kanban.card.*"`、B が 2 クラスの指定である。A の前には、`CardApiEmptyDatabaseTest` だけを、同じ環境設定で実行した(A0。4 件)。
+- 上のコードは、**Gradle Wrapper(`.\gradlew.bat`)を使う一般向けの手順**で、`--no-daemon` と `--offline` は付けていない。構文は確認したが、**実際の動作は確認しておらず、この形そのものは実行していない。**
+
 #### 通常のテスト(接続先: `kanban`)
+
+> **【旧手順(履歴)。現在は推奨しない】** この手順は、1 回で全件を実行する。`kanban` に接続する `CardApiTest` では、通常、**テストメソッドごとにテスト用のトランザクションが開始され、終了時にロールバック(取り消し)される。** **正常にロールバックされても、IDENTITY の採番に使われるシーケンスの値は、元に戻らない。** そのため、`kanban` の IDENTITY の状態(`last_value`、`is_called`)は進む。件数・内容が変わらないことは、実行の前後で、読み取り専用の SELECT で比べて確認する。下の期待値(成功 71 件、`CardApiEmptyDatabaseTest` の Total 2 / Skipped 2)は、Issue #7(2026-12-03)時点のもので、**現在のテスト(8 クラス)とは合わない**。この手順で全件を実行した場合の現在の件数は、**未測定**である。現在は、上の「推奨する実行手順(2 段階)」を使う。
 
 - **[実行済み]**(2026-12-03。71 件成功、終了コード 0): `backend` フォルダで `.\gradlew.bat test --rerun-tasks --console=plain`
 
@@ -525,7 +752,7 @@ curl.exe -i -H "Accept: application/json" "http://127.0.0.1:8080/api/cards?listI
 
 ## フロントエンド(React + Vite)の開発手順
 
-`frontend/` は、React + Vite + TypeScript + Tailwind CSS で作った、**読み取り専用**の画面である(Issue #9)。現行の `index.html`(localStorage 版)とは別のもので、`index.html` は、これまでどおり、ブラウザで直接開いて使う。
+`frontend/` は、React + Vite + TypeScript + Tailwind CSS で作った、**カードの表示と登録ができる**画面である(Issue #9: 表示、Issue #13: 登録)。編集・削除などは未実装である。現行の `index.html`(localStorage 版)とは別のもので、`index.html` は、これまでどおり、ブラウザで直接開いて使う。
 
 前提: Node.js(v26.14.0 で確認)と npm がインストールされていること。PostgreSQL(Docker)と backend が起動していること(上の「バックエンド」の節)。
 
@@ -547,7 +774,11 @@ npm run lint      # oxlint
 ```
 
 - **検査の結果(2026-12-06):** 型チェック(`tsc -b`)、`npm run build`、`npm run lint` は、いずれも終了コード 0 だった。lint は、`src` の TS・TSX 7 ファイルを明示して実行し、診断 0 件だった。
+- **検査の結果(2026-12-19。Issue #13 の最終検証。ローカルの実行ファイルを直接実行し、`npx` と `npm run` は使っていない):**
+  - 型チェック(`tsc -b`。TypeScript 7.0.2)を実行し、終了コード 0(出力なし)を確認したあとで、ビルド(`vite build`。Vite 8.4.1)を実行した。ビルドは終了コード 0 だった(`built in 262ms`、22 モジュール)。
+  - lint(oxlint 1.96.0)は、終了コード 0 で、エラー 0、警告 1 件(`src/App.tsx:68:5`、`react(set-state-in-effect)`)だった。**修正も抑制もしていない。**今後の改善候補である。
+- **frontend の自動テスト環境(2026-12-18 時点で確認した範囲):** `package.json` に `test` スクリプトはなく、vitest、jest、testing-library の記載もない。Git の追跡対象の `frontend/` 配下(`git ls-files frontend`)に、`test`・`spec`・`vitest` を名前に含むファイルもない。そのため、frontend は、型チェック・lint・ビルド・ブラウザでの目視確認で確認する。**これは 2026-12-18 時点の確認結果であり、実装前に確認した記録ではない。**
 - **表示の確認(2026-12-05。ブラウザで目視):** 8 件(サンプル 5 件 + 試験データ 3 件)の 3 列への表示、並び順、期限あり・なし、日本語、読み込み中、通信失敗とその復帰、0 件の表示。0 件と通信失敗は、ブラウザの開発者ツール(Overrides と通信のブロック)で確認した。DB のデータは変更していない。
 - **backend を停止した状態(2026-12-06。ブラウザで目視):** Vite のプロキシが HTTP 502 を返し、画面に「サーバーがエラーを返しました(HTTP 502)。」が赤い枠で表示される。画面は白くならない。
-- **未確認:** HTTP 500 の表示。`AbortSignal` による通信の中止の厳密な検証(Network タブで、1回目が `canceled`、2回目が 200 になることは目視で確認した)。
-- 詳細は、[SCREEN_DESIGN.md](./SCREEN_DESIGN.md) の S1-R と、[API_DESIGN.md](./API_DESIGN.md) の「8.6」を参照する。
+- **未確認:** HTTP 500 の表示。`AbortSignal` による通信の中止の厳密な検証(Network タブで、1回目が `canceled`、2回目が 200 になることは目視で確認した)。**400 の拒否の表示(S1)と 500 などの表示(S4)の画面確認**(2026-12-18 時点。Chrome の Self-XSS 保護を無効にせず、疑似応答の差し込みを行っていない。S2 は省略)。
+- 詳細は、[SCREEN_DESIGN.md](./SCREEN_DESIGN.md) の S1-R と、[API_DESIGN.md](./API_DESIGN.md) の「8.6」(表示の確認)と、「9.10」・「9.12」(登録の確認)を参照する。
