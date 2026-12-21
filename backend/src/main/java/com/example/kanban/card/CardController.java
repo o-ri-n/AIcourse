@@ -11,6 +11,7 @@ import org.springframework.util.MultiValueMap;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -18,7 +19,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
-/** カードの読み取りと登録の API。仕様は API_DESIGN.md を参照。 */
+/** カードの読み取り、登録、更新の API。仕様は API_DESIGN.md を参照。 */
 @RestController
 @RequestMapping("/api/cards")
 public class CardController {
@@ -54,6 +55,25 @@ public class CardController {
 				.buildAndExpand(card.id())
 				.toUri();
 		return ResponseEntity.created(location).body(card);
+	}
+
+	/**
+	 * PUT /api/cards/{id}: カードの内容と列を更新する(API_DESIGN.md の「10.2」)。
+	 * 成功時は 200 と更新後のカード1件を返す。不正な入力は 400、該当のカードがなければ 404。
+	 */
+	@PutMapping(value = "/{id}", consumes = MediaType.APPLICATION_JSON_VALUE)
+	public Card update(@PathVariable long id, @RequestBody UpdateCardRequest request) {
+		return cardService.update(id, request.titleAsString(), request.descriptionAsString(),
+				request.dueDateAsString(), request.priorityAsString(), request.listIdAsString());
+	}
+
+	/**
+	 * PUT /api/cards/{id}/position: 同じ列の中で、カードを表示順の指定の位置に動かす(API_DESIGN.md の「10.3」)。
+	 * 成功時は 200 と、動かしたカード1件を返す。
+	 */
+	@PutMapping(value = "/{id}/position", consumes = MediaType.APPLICATION_JSON_VALUE)
+	public Card move(@PathVariable long id, @RequestBody MoveCardRequest request) {
+		return cardService.move(id, request.positionAsLong());
 	}
 
 	/** GET /api/cards/{id} */

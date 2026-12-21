@@ -14,11 +14,11 @@ ToDo・進行中・完了の3列でタスクを管理する、カンバン方式
 | 項目 | 現行アプリ(localStorage 版) | React 版 |
 |---|---|---|
 | 場所 | `index.html` / `script.js` / `style.css` | `frontend/` |
-| できること | カードの追加・編集・削除・移動などの操作 | **表示と登録**(カードの表示と、各列からの新規登録。編集・削除などは未実装) |
+| できること | カードの追加・編集・削除・移動などの操作 | **表示・登録・更新**(カードの表示、各列からの新規登録、詳細モーダルでの編集・完了・列の移動、↑ ↓ ボタンでの並べ替え。削除などは未実装) |
 | データの保存先 | ブラウザの localStorage | PostgreSQL(REST API 経由で読み取り・登録する) |
 | 起動 | `index.html` をブラウザで開く | データベース、backend、frontend の起動が必要 |
 
-## 機能の実装状況(2026-12-18時点)
+## 機能の実装状況(2026-12-21時点)
 
 ### 画面
 
@@ -26,14 +26,17 @@ ToDo・進行中・完了の3列でタスクを管理する、カンバン方式
 |---|---|---|
 | 3列表示 | 実装済み | 実装済み(列ごとの件数も表示) |
 | カードの追加(登録) | 実装済み | 実装済み(各列の登録フォーム。Issue #13) |
-| カードの編集・削除 | 実装済み | 未実装 |
-| 矢印ボタンでの列の移動 | 実装済み | 未実装 |
+| カードの編集 | 実装済み(タイトル) | 実装済み(詳細モーダルで、タイトル・詳細内容・期限・優先度。Issue #15) |
+| カードの削除 | 実装済み | 未実装 |
+| 列の移動 | 実装済み(矢印ボタン) | 実装済み(詳細モーダルのステータス変更と「完了にする」。矢印ボタンは未実装。Issue #15) |
+| 同じ列内の並べ替え | 実装済み(ドラッグ&ドロップ) | 実装済み(↑ ↓ ボタン。Issue #15) |
 | ドラッグ&ドロップでの移動・並べ替え | 実装済み | 未実装 |
+| 優先度・詳細内容 | なし | 実装済み(Issue #15) |
 | 期限の表示 | 実装済み | 実装済み |
 | 期限の設定(追加時) | 実装済み | 実装済み(登録フォームの期限欄) |
-| 期限の変更・削除 | 実装済み | 未実装 |
+| 期限の変更・削除 | 実装済み | 実装済み(詳細モーダルで変更。空にすると期限なし。Issue #15) |
 | 期限切れの強調 | 実装済み | 未実装 |
-| データの保存 | 実装済み(自動保存) | 登録したカードは PostgreSQL に保存される(編集・削除は未実装) |
+| データの保存 | 実装済み(自動保存) | 登録・更新したカードは PostgreSQL に保存される(削除は未実装) |
 | 読み込み中・エラー・0件の表示 | (通信しないため対象外) | 実装済み |
 
 ### REST API(`backend/`)
@@ -42,7 +45,8 @@ ToDo・進行中・完了の3列でタスクを管理する、カンバン方式
 |---|---|
 | カードの一覧取得、列(`listId`)での絞り込み、1件取得 | 実装済み |
 | カードの登録(`POST /api/cards`) | 実装済み |
-| カードの更新・削除 | 未実装 |
+| カードの更新(`PUT /api/cards/{id}`)と、同じ列内の並び替え(`PUT /api/cards/{id}/position`) | 実装済み(Issue #15) |
+| カードの削除 | 未実装 |
 
 完了条件と画面の詳細は、[FUNCTIONAL_REQUIREMENTS.md](./FUNCTIONAL_REQUIREMENTS.md) と [SCREEN_DESIGN.md](./SCREEN_DESIGN.md) を参照する。
 
@@ -118,7 +122,15 @@ AIcourse/
 - [Issue テンプレート](./.github/ISSUE_TEMPLATE/task.md) — Issue を作成するときの形式
 - [Pull Request テンプレート](./.github/pull_request_template.md) — Pull Request を作成するときの形式
 
-## 現在の状況(2026-12-20 に更新。各項目の日付に注意)
+## 現在の状況(2026-12-21 に更新。各項目の日付に注意)
+
+- **2026-12-21 時点(Issue #15。カードの更新機能)**: 更新 API(`PUT /api/cards/{id}`、`PUT /api/cards/{id}/position`)と、React 版の詳細モーダル(編集、ステータス変更、完了にする)、↑ ↓ ボタンによる並べ替えを実装した。`cards` テーブルに `description` と `priority` を追加し(既存のデータは維持。変更の前に、`pg_dump` とボリュームの tar で、リポジトリ外に復元可能なバックアップを取得した)、GET と POST の応答は 9 項目になった。PostgreSQL の公開先は、`127.0.0.1` に限定した。
+  - **backend の自動テスト: 339 件(A 334 件 + B 5 件)が成功。失敗 0、エラー 0、スキップ 0。** 接続先の違う 2 回の実行の合計である(下の「推奨する実行手順(2 段階)」。A は `kanban_test`、B は `kanban` への読み取りのみ)。既存の GET・POST のテストも成功した。
+  - **frontend は、型チェック(`tsc -b`)、lint(oxlint)、ビルド(`vite build`)が、いずれも終了コード 0** だった。lint の警告は、既知の 1 件(`src/App.tsx:68:5`)だけで、増えていない。
+  - **ブラウザ(ユーザーの操作と報告)と SQL での確認(合格)**: 詳細モーダル、4 項目の編集と保存、開き直したときの入力の保持、↑ ↓ での並べ替えと元の順序への復帰、列の末尾での ↓ の無効化、ステータス変更(進行中)、「完了にする」と、完了済みのカードでのボタンの無効化、空のタイトルの入力チェック(PUT が 0 件)、日本語 IME の変換確定で保存されないこと、確定後の Enter での保存(PUT 200)、再読み込み後の内容の保持。Claude Code が、DB を読み取り専用の SQL で照合した。
+  - **既存の 30 件は、変更前のバックアップと比べて、差異 0 件**(`position` を含む全カラム。各列の並び順も同じ)だった。DB の基準値と、確認の内訳は、[DATABASE_DESIGN.md](./DATABASE_DESIGN.md) の「4.8」と [API_DESIGN.md](./API_DESIGN.md) の「10.9」を参照する。
+  - **未確認(合格扱いにしていない)**: 途中で失敗したときのロールバック(U7)、保存中・並べ替え中の操作の抑止、通信失敗時のエラー表示、保存成功後の一覧の再取得の失敗(琥珀色の警告)、Esc キーでの操作、HTTP 400・404 の画面表示、バックアップからの実際の復元、別の端末からの DB への接続、`curl.exe` による PUT の直接確認(ブラウザの Network で、PUT 200 と GET 200 は確認した)。既存の登録フォームの IME の再確認は、Issue #13 で確認済みのため省略した。
+
 
 - **2026-12-18 時点(Issue #13)**: カードの登録(`POST /api/cards`)と、React 版の各列の登録フォームを実装した。更新・削除は未実装。以下の項目のうち、日付つきの記録(2026-12-05〜12-07)は、当時の状態であり、現在の状態とは異なる場合がある。
 - **2026-12-19 時点(Issue #13 の最終検証)**: backend の自動テストは 8 クラス 264 件で、失敗 0、エラー 0、スキップ 0 だった。**単一の全件実行ではなく、接続先の違う 2 回の実行の合計**である。
@@ -135,20 +147,20 @@ AIcourse/
 - カードの**読み取り API**(一覧取得、`listId` による列の絞り込み、1件取得)を実装した(Controller・Service・Repository の 3 層)。通常の自動テストは 71 件が成功し、実際の HTTP 通信 21 ケースも成功した。カードが 0 件の場合の確認は、テスト専用データベース `kanban_test` を使う空 DB 専用テスト 4 件(別に実行)で成功した。2026-12-04 には、`kanban_test` に接続した Spring Boot への実際の HTTP 通信 4 ケースでも、200 と空の配列 `[]` を確認した。確認方法ごとの内訳は [API_DESIGN.md](./API_DESIGN.md) の「8.4 確認の状況(2026-12-03)」と「8.5 確認の状況(2026-12-04)」。backend のテストは、Issue #9 の作業後の 2026-12-06 にも再実行し(backend は無変更)、同じ結果(成功 71 件、失敗 0、エラー 0、スキップ 2。終了コード 0)だった。ログの警告 1 件の内容と、スキップの正確な理由は、未確認。
 - `cards` テーブルには、`db/seed.sql` で投入したサンプルデータ5件を、今後の学習と確認に活用するため残している(2026-12-03 の時点も、2026-12-04 の確認でも5件で、内容は変わっていない。今後の操作で変わる)。テスト専用の空のデータベース `kanban_test` も作成した。
 - 2026-12-05 に、React 版の表示確認のため、SQL で試験データ 3 件(id 156、157、158。タイトルは「確認用: 〜」)を追加した。**2026-12-05 時点の `cards` は 8 件(サンプル 5 件 + 試験データ 3 件)だった。** その後の動作確認で、テストカードを登録しており、現在の件数は 8 件より多い(件数は操作で変わるため、ここには書かない)。 試験データは、`db/seed.sql` のサンプルとは別のもので、削除せずに残している(今後の操作で変わる)。
-- **PostgreSQL のポート(5432 番)は、現在、すべてのネットワークインターフェースに公開されている。** 使う前に、下の「セキュリティ上の注意」を読むこと。
-- **登録の API(`POST /api/cards`)は実装済み(Issue #13)。更新・削除の API は未実装。フロントエンドとバックエンドの連携は、読み取りと登録(React 版の表示と登録フォーム)のみ。**
+- **PostgreSQL のポート(5432 番)は、このパソコン内(`127.0.0.1`)だけに公開する設定にした(Issue #15。2026-12-21)。** 使う前に、下の「セキュリティ上の注意」を読むこと。
+- **登録の API(`POST /api/cards`)は実装済み(Issue #13)。更新の API(`PUT /api/cards/{id}`、`PUT /api/cards/{id}/position`)も実装済み(Issue #15)。削除の API は未実装。フロントエンドとバックエンドの連携は、読み取り、登録、更新(React 版の表示、登録フォーム、詳細モーダル、↑ ↓ ボタン)である。**
 
 ## セキュリティ上の注意(PostgreSQL のポート公開)
 
 - **API とデータベースの公開範囲は、別である。**
   - API(Spring Boot、8080 番)は、起動オプション `--server.address=127.0.0.1` を指定したときだけ、このパソコン内からの接続に限定される。**常に強制される設定ではない**(指定を忘れると、限定されない)。
   - PostgreSQL(Docker、5432 番)の公開範囲は、API の起動オプションでは変わらない。
-- 現在、PostgreSQL のポート(既定 5432)は、**すべてのネットワークインターフェースに公開される設定**になっている(`docker-compose.yml`)。
+- PostgreSQL のポート(既定 5432)は、`docker-compose.yml` で **`127.0.0.1` だけに公開する設定**にした(`"127.0.0.1:${DB_PORT:-5432}:5432"`。Issue #15)。2026-12-21 に、コンテナを再作成して、`docker port kanban-db` が `127.0.0.1:5432` であることと、5432 番の待ち受けが `127.0.0.1` だけであることを確認した。**別の端末からの接続の試験は、未実施**である。
 - **開発用の固定パスワード**(このリポジトリに書かれているもの)を使っており、**DB ユーザー(`kanban`)はスーパーユーザー**である。
-- そのため、同じネットワークの**別の端末から接続できる可能性がある**。ただし、**実際の外部からの接続試験は、未実施**である。
+- ポートを限定していても、**このパソコンを使う他のプログラムやユーザーは、接続できる**。
 - **信頼できないネットワーク(公共の Wi-Fi など)では使わない。** ネットワークの種類を Private に変えるだけでは、安全は保証されない。信頼できないネットワークを Private に変更することは、推奨しない。
 - **DB を使わないときは、DB コンテナを停止することを推奨する**(`docker compose stop`。コンテナもデータも残る)。
-- ポートを `127.0.0.1`(このパソコン内)だけに限定する対応は、**別の Issue で優先的に対応する予定であり、現時点では未実施**である(Issue は未作成。作成後に番号を追記する)。
+- 以前は、すべてのネットワークインターフェースに公開される設定だった。`127.0.0.1` への限定は、Issue #15 で行った。
 
 ## バックエンド(PostgreSQL + Spring Boot)の開発手順
 
@@ -322,7 +334,7 @@ finally { $OutputEncoding = $savedOutputEncoding }   # 成功・失敗にかか�
 
 **この事前確認は、`DB_PORT` が未設定で、公開ポートが 5432 番であること(既定の構成)を前提にしている。** 5433 番など、別のポートを使っている場合は、この節の手順は使えない(テストを実行せずに止まる)。通常のテストは、既定の 5432 番に戻したうえで、この節に従う(「ホスト側ポートの変更」の「既定の 5432 番に戻す方法」を参照)。**この事前確認は、`DB_NAME` などの環境変数が未設定であることも確認するため、環境変数を設定する前に実行する**(「推奨する実行手順」では、事前確認のあとで設定する)。
 
-**[この形では未実行]**(同じ趣旨の確認は、2026-12-03 に、別のスクリプトで実行済み。個別の `docker inspect` も実行済み)
+**[2026-12-21 に、この関数を、スクリプトにまとめて実行し、問題なしと判定した。それ以前は、この形では未実行](同じ趣旨の確認は、2026-12-03 に、別のスクリプトで実行済み。個別の `docker inspect` も実行済み)
 
 ```powershell
 function Test-TestConnectionTarget {
@@ -383,22 +395,22 @@ function Test-TestConnectionTarget {
 
 > **現在は、この手順を推奨する。** 下の「通常のテスト」(1 回で全件を実行する旧手順)は、通常のデータベース `kanban` に接続する `CardApiTest` も実行するため、**`kanban` の IDENTITY の状態(`last_value`、`is_called`)が進む**。この手順は、`kanban` の IDENTITY を進めないために、テストを 2 回に分ける。
 
-| 実行 | 対象 | 設定する環境変数 | 接続先 | 件数(2026-12-19) |
+| 実行 | 対象 | 設定する環境変数 | 接続先 | 件数(2026-12-21。Issue #15 で 3 クラス 75 件を追加) |
 |---|---|---|---|---|
-| A | `com.example.kanban.card.*`(6 クラス) | `DB_NAME=kanban_test`、`RUN_EMPTY_DB_TEST=true`。そのシェルの中だけで設定し、`finally` で、実行前の状態に必ず戻す | DB 接続先を `kanban_test` とする環境設定 | 259 件 |
+| A | `com.example.kanban.card.*`(9 クラス) | `DB_NAME=kanban_test`、`RUN_EMPTY_DB_TEST=true`。そのシェルの中だけで設定し、`finally` で、実行前の状態に必ず戻す | DB 接続先を `kanban_test` とする環境設定 | 334 件 |
 | B | `DatabaseConnectionTest`、`KanbanBackendApplicationTests`(2 クラス) | なし。ここでの「なし」は、`DB_NAME` など、接続先やテストの実行条件を上書きする環境変数(事前確認の関数が確認する対象)が未設定という意味に限る | 環境変数なし(既定は `kanban`) | 5 件 |
 
-- A の 6 クラスには、実際に `kanban_test` へ接続するテストと、Service を差し替えるテスト、単体テストが含まれる。**6 クラスすべてが `kanban_test` に接続した、という意味ではない。**
+- A の 9 クラスには、実際に `kanban_test` へ接続するテストと、Service を差し替えるテスト、単体テストが含まれる。**9 クラスすべてが `kanban_test` に接続した、という意味ではない。**
 - B で実際に `kanban` に接続したことは、`DatabaseConnectionTest` が実行時に `current_database()` で確認する。
-- 264 件は、**接続先の違う 2 回の実行の合計**で、単一の全件実行ではない。A の前に実行した A0(`CardApiEmptyDatabaseTest` だけ。4 件)は、A に含まれ、重複して加算していない。
-- **クラス構成と件数(2026-12-19 時点の期待値):** A は、`CardApiEmptyDatabaseTest`(4)、`CardApiEmptyListTest`(14)、`CardApiTest`(74)、`CardCreateControllerTest`(56)、`CardCreateEmptyDatabaseTest`(5)、`CardServiceTest`(106)の 6 クラス 259 件。B は、`DatabaseConnectionTest`(4)、`KanbanBackendApplicationTests`(1)の 2 クラス 5 件。不足、重複、想定外のクラス、クラスごとの件数の不一致があれば、成功と判定しない。**テストを追加・削除したら、コードの `-ExpectedCounts` と、この記述を見直す。**
+- 合計(2026-12-19 は 264 件、2026-12-21 は 339 件 = A 334 件 + B 5 件)は、**接続先の違う 2 回の実行の合計**で、単一の全件実行ではない。2026-12-19 に、A の前に実行した A0(`CardApiEmptyDatabaseTest` だけ。4 件)は、A に含まれ、重複して加算していない(2026-12-21 は、A0 を実行していない)。
+- **クラス構成と件数(2026-12-21 時点の期待値。2026-12-19 の 6 クラス 259 件に、Issue #15 で追加した 3 クラス 75 件を加えた):** A は、`CardApiEmptyDatabaseTest`(4)、`CardApiEmptyListTest`(14)、`CardApiTest`(74)、`CardCreateControllerTest`(56)、`CardCreateEmptyDatabaseTest`(5)、`CardServiceTest`(106)、`CardUpdateServiceTest`(35)、`CardUpdateControllerTest`(23)、`CardUpdateEmptyDatabaseTest`(17)の 9 クラス 334 件。B は、`DatabaseConnectionTest`(4)、`KanbanBackendApplicationTests`(1)の 2 クラス 5 件。不足、重複、想定外のクラス、クラスごとの件数の不一致があれば、成功と判定しない。**テストを追加・削除したら、コードの `-ExpectedCounts` と、この記述を見直す。**
 - `kanban_test` の IDENTITY は、A で進む(許容する)。`kanban` の IDENTITY は、進まない。
 
 **前提**
 - `kanban_test` が作成済みで、`cards` が 0 件であること(「テスト専用データベース `kanban_test` の作成」)。
 - IDENTITY のシーケンス名が、PostgreSQL の既定の `cards_id_seq` であること。異なる場合は、実行前の状態を取得できず、テストを実行しない。
 
-**手順(一般向け。構文は確認したが、実際の動作は未確認 [この形では未実行])**
+**手順(一般向け。構文は確認した。2026-12-21 に、この節の事前確認とブロック 1 の関数を抜き出して使い、実際に実行して成功した。ただし、下のブロック 2・3 を、この形のままで実行したわけではない [一部を実行済み。違いは、下の「2026-12-21 の実行」を参照])**
 1. 上の「事前確認」の関数を、環境変数を設定する前に実行する(コードの中で実行される)。1 つでも問題があれば、テストを実行しない。
 2. `kanban_test` が存在し、`cards` が 0 件であることを確認する(コードの中で確認される)。確認できなければ、テストを実行しない。
 3. `kanban` と `kanban_test` の件数・内容(MD5)・IDENTITY の状態を、実行前に、読み取り専用トランザクションの SELECT で記録する(コードの中で実行される)。取得できない場合や、出力が想定と異なる場合は、テストを実行しない。
@@ -421,7 +433,7 @@ function Get-DbSnapshot([string]$dbName) {
   $sql = "BEGIN TRANSACTION READ ONLY; select (select count(*) from cards) || '|' || coalesce((select md5(string_agg(c::text, '|' order by c.id)) from cards c), '-') || '|' || (select format('%s/%s', last_value, is_called) from cards_id_seq) || '|' || current_setting('transaction_read_only'); COMMIT;"
   $out = docker compose exec -T db psql -U kanban -d $dbName -q -v ON_ERROR_STOP=1 -At -c $sql
   if ($LASTEXITCODE -ne 0) { return $null }
-  $dataLines = @(@($out) | ForEach-Object { "$_" } | Where-Object { $_ -match '^\d+\|([0-9a-f]{32}|-)\|\d+/(true|false)\|on$' })
+  $dataLines = @(@($out) | ForEach-Object { "$_" } | Where-Object { $_ -match '^\d+\|([0-9a-f]{32}|-)\|\d+/(t|f|true|false)\|on$' })
   if ($dataLines.Count -ne 1) { return $null }
   return ($dataLines[0] -replace '\|on$', '')
 }
@@ -557,6 +569,9 @@ $resultA = Invoke-TestRun -Label 'A' -TestFilters @('com.example.kanban.card.*')
   CardCreateControllerTest    = 56
   CardCreateEmptyDatabaseTest = 5
   CardServiceTest             = 106
+  CardUpdateServiceTest       = 35
+  CardUpdateControllerTest    = 23
+  CardUpdateEmptyDatabaseTest = 17
 }
 "---- A の結果(集計)。この表示を、控えとして残してください ----"
 $resultA.Rows | Format-Table -AutoSize
@@ -587,7 +602,14 @@ else {
 **実際に実行した形と、一般向けの手順の区別**
 - 2026-12-19 の最終検証では、ラッパーのダウンロードを避けるため、**ローカルにある展開済みの Gradle を直接起動した。**
 - 付けたオプションは、`cleanTest test --no-build-cache --no-daemon --offline --console=plain` で、`--tests` は、A が `"com.example.kanban.card.*"`、B が 2 クラスの指定である。A の前には、`CardApiEmptyDatabaseTest` だけを、同じ環境設定で実行した(A0。4 件)。
-- 上のコードは、**Gradle Wrapper(`.\gradlew.bat`)を使う一般向けの手順**で、`--no-daemon` と `--offline` は付けていない。構文は確認したが、**実際の動作は確認しておらず、この形そのものは実行していない。**
+- 上のコードは、**Gradle Wrapper(`.\gradlew.bat`)を使う一般向けの手順**で、`--no-daemon` と `--offline` は付けていない。
+- **2026-12-21 の実行(Issue #15)。README のコードを、そのまま全部実行したわけではない。** 実際に実行したのは、次の形である。
+  - **README から抜き出して、そのまま使ったもの:** 「事前確認」の関数 `Test-TestConnectionTarget` と、ブロック 1 の 3 つの関数(`Get-DbSnapshot`、`Get-TestResultRows`、`Invoke-TestRun`)。1 つの `.ps1` ファイルにまとめ、リポジトリのルートから実行した。ブロック 1 の関数は、後述の正規表現の修正を除き、README のコードと同じである。
+  - **README のブロック 2・3 とは違う点:** ブロック 2(A)とブロック 3(B)の呼び出しは、README のコードのままではなく、スクリプトに書き直した。A の `-ExpectedCounts` に、新しい 3 クラスを加えた。A と B を、1 回の実行で続けて行い、A が成功した場合だけ B に進む形にした(README は、A の結果を記録して停止し、B を別に実行する形)。A の集計は、B の前に表示された。**このため、ブロック 2・3 は、README のとおりの形(A で停止して、B を別に実行する)では、実行していない。**
+  - Gradle Wrapper(`.\gradlew.bat`)を使い、デーモンあり、オンラインで実行した(`--no-daemon` と `--offline` なし)。
+  - **結果:** A は 334 件(9 クラス)が成功(失敗 0、エラー 0、スキップ 0)。B は 5 件が成功(失敗 0、エラー 0、スキップ 0)。合計 339 件。実行前後の `Get-DbSnapshot` の比較で、`kanban` の件数、内容、IDENTITY(`332/t`)が同じだった。`kanban_test` は 0 件のままで、IDENTITY は `182/t` から `312/t` に進んだ。
+  - **この実行の前に、コードの誤りを 1 件見つけて直した。** `Get-DbSnapshot` の判定の正規表現が `(true|false)` だったが、PostgreSQL は、`format('%s/%s', …)` の boolean を `t` / `f` で出力するため、`332/t` に一致せず、「実行前の状態を取得できません」と表示して、テストを実行せずに止まった(安全側の動作。この時点では、テストは実行されなかった)。正規表現を `(t|f|true|false)` に直した(README と、実行したスクリプトの 2 か所)。
+  - 実際に使ったスクリプトは、リポジトリの外の一時フォルダに置いており、リポジトリには含めていない。
 
 #### 通常のテスト(接続先: `kanban`)
 
@@ -752,7 +774,7 @@ curl.exe -i -H "Accept: application/json" "http://127.0.0.1:8080/api/cards?listI
 
 ## フロントエンド(React + Vite)の開発手順
 
-`frontend/` は、React + Vite + TypeScript + Tailwind CSS で作った、**カードの表示と登録ができる**画面である(Issue #9: 表示、Issue #13: 登録)。編集・削除などは未実装である。現行の `index.html`(localStorage 版)とは別のもので、`index.html` は、これまでどおり、ブラウザで直接開いて使う。
+`frontend/` は、React + Vite + TypeScript + Tailwind CSS で作った、**カードの表示、登録、更新ができる**画面である(Issue #9: 表示、Issue #13: 登録、Issue #15: 詳細モーダルでの編集・完了・列の移動と、↑ ↓ での並べ替え)。削除などは未実装である。現行の `index.html`(localStorage 版)とは別のもので、`index.html` は、これまでどおり、ブラウザで直接開いて使う。
 
 前提: Node.js(v26.14.0 で確認)と npm がインストールされていること。PostgreSQL(Docker)と backend が起動していること(上の「バックエンド」の節)。
 

@@ -10,16 +10,17 @@ import java.util.Optional;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Transactional;
 
 /**
- * cards テーブルへのアクセス。読み取り(SELECT)と、新しいカードの登録(INSERT)を行う。
- * 既存のカードの更新・削除はしない。
+ * cards テーブルへのアクセス。読み取り(SELECT)、新しいカードの登録(INSERT)、カードの更新(UPDATE)を行う。
+ * カードの削除はしない。
  */
 @Repository
 public class CardRepository {
 
 	private static final String SELECT_CARDS = """
-			select id, title, list_id, due_date, position, created_at, updated_at
+			select id, title, list_id, due_date, position, description, priority, created_at, updated_at
 			from cards
 			""";
 
@@ -78,13 +79,114 @@ public class CardRepository {
 				       coalesce(max(position), -1) + 1
 				from cards
 				where list_id = cast(:listId as varchar(10))
-				returning id, title, list_id, due_date, position, created_at, updated_at
+				returning id, title, list_id, due_date, position, description, priority, created_at, updated_at
 				""")
 				.param("title", title)
 				.param("listId", listId)
 				.param("dueDate", dueDate, Types.DATE)
 				.query(CardRepository::toCard)
 				.single();
+	}
+
+	/** 指定した列のカードの件数を返す。listId の値の検証は行わない。 */
+	public int countByListId(String listId) {
+		return jdbcClient.sql("select count(*) from cards where list_id = :listId")
+				.param("listId", listId)
+				.query(Integer.class)
+				.single();
+	}
+
+	/**
+	 * カードの内容と列を更新し、更新後のカードを返す。該当の id がなければ、何も変更せず、空を返す。
+	 * updated_at は now() にする(内容が同じでも更新する)。
+	 * 列が変わる場合は、移動先の列の末尾(最大値 + 1。空の列は 0)に置き、移動元の列の position を 0 から振り直す。
+	 * カードの更新と振り直しは、1つのトランザクションで行う(途中で失敗したら、すべて取り消す)。
+	 * 値の検証は行わない(呼び出す側で検証済みであること)。dueDate が null の場合は、期限なしにする。
+	 */
+	@Transactional
+	public Optional<Card> update(long id, String title, String description, LocalDate dueDate,
+			String priority, String listId) {
+		Optional<String> oldListId = jdbcClient.sql("select list_id from cards where id = :id")
+				.param("id", id)
+				.query(String.class)
+				.optional();
+		if (oldListId.isEmpty()) {
+			return Optional.empty();
+		}
+		Card updated = jdbcClient.sql("""
+				update cards
+				set title = cast(:title as text),
+				    description = cast(:description as text),
+				    due_date = cast(:dueDate as date),
+				    priority = cast(:priority as varchar(10)),
+				    position = case when list_id = cast(:listId as varchar(10)) then position
+				                    else (select coalesce(max(position), -1) + 1 from cards
+				                          where list_id = cast(:listId as varchar(10))) end,
+				    list_id = cast(:listId as varchar(10)),
+				    updated_at = now()
+				where id = :id
+				returning id, title, list_id, due_date, position, description, priority, created_at, updated_at
+				""")
+				.param("id", id)
+				.param("title", title)
+				.param("description", description)
+				.param("dueDate", dueDate, Types.DATE)
+				.param("priority", priority)
+				.param("listId", listId)
+				.query(CardRepository::toCard)
+				.single();
+		if (!oldListId.get().equals(listId)) {
+			renumber(oldListId.get());
+		}
+		return Optional.of(updated);
+	}
+
+	/**
+	 * 同じ列の中で、カードを index 番目(表示順の 0 始まり。position、id の順)に動かし、動かしたカードを返す。
+	 * その列の position を 0 から連番に振り直す。動かしたカードだけ updated_at を now() にする。
+	 * 該当の id がなければ、何も変更せず、空を返す。index が列の範囲を超える場合は末尾に入れる
+	 * (呼び出す側で、範囲を検証済みであること)。振り直しは、1つのトランザクションで行う。
+	 */
+	@Transactional
+	public Optional<Card> move(long id, int index) {
+		List<Long> ids = jdbcClient.sql("""
+				select id from cards
+				where list_id = (select list_id from cards where id = :id)
+				order by position, id
+				""")
+				.param("id", id)
+				.query(Long.class)
+				.list();
+		if (!ids.remove(Long.valueOf(id))) {
+			return Optional.empty();
+		}
+		ids.add(Math.min(index, ids.size()), id);
+		for (int i = 0; i < ids.size(); i++) {
+			jdbcClient.sql("""
+					update cards
+					set position = :position,
+					    updated_at = case when id = :movedId then now() else updated_at end
+					where id = :id
+					""")
+					.param("position", i)
+					.param("movedId", id)
+					.param("id", ids.get(i))
+					.update();
+		}
+		return findById(id);
+	}
+
+	/** 指定した列のカードの position を、position、id の順に、0 から連番に振り直す。updated_at は変えない。 */
+	private void renumber(String listId) {
+		jdbcClient.sql("""
+				update cards c
+				set position = r.new_position
+				from (select id, row_number() over (order by position, id) - 1 as new_position
+				      from cards where list_id = :listId) r
+				where c.id = r.id and c.position <> r.new_position
+				""")
+				.param("listId", listId)
+				.update();
 	}
 
 	/** 検索結果の1行を Card に変換する。 */
@@ -95,6 +197,8 @@ public class CardRepository {
 				row.getString("list_id"),
 				row.getObject("due_date", LocalDate.class),
 				row.getInt("position"),
+				row.getString("description"),
+				row.getString("priority"),
 				row.getObject("created_at", OffsetDateTime.class).toInstant(),
 				row.getObject("updated_at", OffsetDateTime.class).toInstant());
 	}

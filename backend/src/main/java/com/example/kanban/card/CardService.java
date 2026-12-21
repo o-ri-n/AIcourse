@@ -11,12 +11,15 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
-/** カードの取得と登録に関する処理。入力の検証を行い、Repository に処理を渡す。 */
+/** カードの取得、登録、更新に関する処理。入力の検証を行い、Repository に処理を渡す。 */
 @Service
 public class CardService {
 
 	/** listId として有効な値。cards テーブルの list_id の CHECK 制約と同じ3つ。 */
 	private static final Set<String> VALID_LIST_IDS = Set.of("todo", "doing", "done");
+
+	/** priority として有効な値。cards テーブルの priority の CHECK 制約と同じ3つ。 */
+	private static final Set<String> VALID_PRIORITIES = Set.of("low", "medium", "high");
 
 	/** dueDate の形式。半角数字で、年4桁-月2桁-日2桁(符号や5桁以上の年、時刻は不可)。 */
 	private static final Pattern DUE_DATE_FORMAT = Pattern.compile("\\d{4}-\\d{2}-\\d{2}");
@@ -97,6 +100,53 @@ public class CardService {
 			throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
 		}
 		return date;
+	}
+
+	/**
+	 * カードの内容と列を更新して、更新後のカードを返す。API_DESIGN.md の「10.2」を参照する。
+	 * 入力のチェック(400)を、カードの存在の確認(404)より先に行う。1つでも不正なら Repository は呼ばない。
+	 * <ul>
+	 * <li>title、listId、dueDate: 登録(create)と同じ規則。</li>
+	 * <li>description: null は不正。NUL 文字(U+0000)を含む場合も不正。空文字は有効。前後の空白は取り除かない。</li>
+	 * <li>priority: low / medium / high の完全一致だけ有効。</li>
+	 * </ul>
+	 * 該当の id のカードがなければ 404。
+	 */
+	public Card update(long id, String title, String description, String dueDate, String priority, String listId) {
+		if (title == null || title.indexOf('\u0000') >= 0
+				|| description == null || description.indexOf('\u0000') >= 0) {
+			throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+		}
+		String strippedTitle = title.strip();
+		if (strippedTitle.isEmpty() || !isValidListId(listId)
+				|| priority == null || !VALID_PRIORITIES.contains(priority)) {
+			throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+		}
+		LocalDate parsedDueDate = parseDueDate(dueDate);
+		return cardRepository.update(id, strippedTitle, description, parsedDueDate, priority, listId)
+				.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+	}
+
+	/**
+	 * 同じ列の中で、カードを表示順の index 番目(0 始まり)に動かして、動かしたカードを返す。
+	 * API_DESIGN.md の「10.3」を参照する。チェックは、次の順に行い、最初に満たさなかったところで止める。
+	 * <ol>
+	 * <li>型・必須・負数(400): position が null(欠落、null、整数以外)または負数。</li>
+	 * <li>カードの存在(404)。</li>
+	 * <li>列のカード数に基づく上限(400): position が、カードのある列のカード数 - 1 を超える。</li>
+	 * </ol>
+	 */
+	public Card move(long id, Long position) {
+		if (position == null || position < 0) {
+			throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+		}
+		Card card = cardRepository.findById(id)
+				.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+		if (position > cardRepository.countByListId(card.listId()) - 1) {
+			throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+		}
+		return cardRepository.move(id, position.intValue())
+				.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
 	}
 
 	/** 指定した id のカードを返す。該当がなければ空を返す。 */

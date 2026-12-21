@@ -60,7 +60,7 @@ class CardCreateControllerTest {
 	/** Service が返す、登録済みのカード(値は説明用)。 */
 	private static Card savedCard(long id) {
 		Instant now = Instant.parse("2026-12-09T07:00:00.123456Z");
-		return new Card(id, "レポートを書く", "todo", LocalDate.of(2026, 12, 31), 2, now, now);
+		return new Card(id, "レポートを書く", "todo", LocalDate.of(2026, 12, 31), 2, "", "medium", now, now);
 	}
 
 	private ResultActions postJson(String url, String body) throws Exception {
@@ -86,9 +86,10 @@ class CardCreateControllerTest {
 				.andExpect(jsonPath("$.updatedAt").value("2026-12-09T07:00:00.123456Z"))
 				.andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
 
-		// 本文は、カードの7項目だけ
+		// 本文は、カードの9項目だけ(Issue #15 で description、priority を追加)
 		Map<String, Object> card = JsonPath.read(body, "$");
-		assertThat(card).containsOnlyKeys("id", "title", "listId", "dueDate", "position", "createdAt", "updatedAt");
+		assertThat(card).containsOnlyKeys("id", "title", "listId", "dueDate", "position", "description", "priority",
+				"createdAt", "updatedAt");
 		verify(cardService).create("レポートを書く", "todo", "2026-12-31");
 		verifyNoMoreInteractions(cardService);
 	}
