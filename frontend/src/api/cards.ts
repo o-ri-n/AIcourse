@@ -1,4 +1,4 @@
-import type { Card, CreateCardRequest } from '../types/card'
+import type { Card, CreateCardRequest, UpdateCardRequest } from '../types/card'
 
 /** 成功として扱わない HTTP 応答を表すエラー(GET は 2xx 以外、POST は 201 以外) */
 export class HttpError extends Error {
@@ -78,5 +78,54 @@ export async function createCard(request: CreateCardRequest, signal?: AbortSigna
     return (await response.json()) as Card
   } catch {
     throw new CreatedButUnreadableError()
+  }
+}
+
+/** 更新(PUT)の結果の分類 */
+export type UpdateOutcome =
+  /** 保存されていないと確定している(backend が保存前に拒否する 400) */
+  | { kind: 'rejected' }
+  /** 該当のカードがない(404) */
+  | { kind: 'notFound' }
+  /** 保存されたか分からない(通信切断、5xx、その他の HTTP 応答など)。PUT は再送しても二重にならない */
+  | { kind: 'unconfirmed' }
+
+/** updateCard / moveCard が投げた例外を、結果に分類する。 */
+export function classifyUpdateError(error: unknown): UpdateOutcome {
+  if (error instanceof HttpError && error.status === 400) return { kind: 'rejected' }
+  if (error instanceof HttpError && error.status === 404) return { kind: 'notFound' }
+  return { kind: 'unconfirmed' }
+}
+
+/**
+ * PUT /api/cards/{id}: カードの内容とステータス(列)を更新する(API_DESIGN.md の「10.2」)。
+ * 成功は 200 だけ。200 以外は HttpError、通信失敗は fetch の TypeError がそのまま投げられる。
+ * 成功時は、一覧を再取得して画面に反映するため、応答の本文は読まない。
+ * 投げられた例外の分類は classifyUpdateError を使う。自動での再送はしない。
+ */
+export async function updateCard(id: number, request: UpdateCardRequest): Promise<void> {
+  const response = await fetch(`/api/cards/${id}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(request),
+  })
+  if (response.status !== 200) {
+    throw new HttpError(response.status)
+  }
+}
+
+/**
+ * PUT /api/cards/{id}/position: 同じ列の中で、カードを表示順の index 番目(0 始まり)に動かす
+ * (API_DESIGN.md の「10.3」)。index は DB の position の値ではなく、列に表示されている順のインデックス。
+ * 成功は 200 だけ。それ以外は updateCard と同じ。
+ */
+export async function moveCard(id: number, index: number): Promise<void> {
+  const response = await fetch(`/api/cards/${id}/position`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ position: index }),
+  })
+  if (response.status !== 200) {
+    throw new HttpError(response.status)
   }
 }

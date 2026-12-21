@@ -5,7 +5,7 @@ import java.time.LocalDate;
 
 /**
  * カード1件分のデータ。項目は API_DESIGN.md の「4. カードの項目」に対応する。
- * dueDate は、期限なしの場合に null になる。
+ * dueDate は、期限なしの場合に null になる。description は詳細なしなら空文字、priority は low / medium / high のいずれか。
  */
 public record Card(
 		long id,
@@ -13,6 +13,8 @@ public record Card(
 		String listId,
 		LocalDate dueDate,
 		int position,
+		String description,
+		String priority,
 		Instant createdAt,
 		Instant updatedAt) {
 }

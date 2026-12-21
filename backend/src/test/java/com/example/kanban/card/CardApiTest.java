@@ -72,8 +72,11 @@ class CardApiTest {
 		List<Map<String, Object>> found = JsonPath.read(body, "$[?(@.id == " + id + ")]");
 		assertThat(found).hasSize(1);
 		assertThat(found.get(0))
-				.containsOnlyKeys("id", "title", "listId", "dueDate", "position", "createdAt", "updatedAt")
+				.containsOnlyKeys("id", "title", "listId", "dueDate", "position", "description", "priority",
+						"createdAt", "updatedAt")
 				.containsEntry("title", "テスト: 期限なし")
+				.containsEntry("description", "")
+				.containsEntry("priority", "medium")
 				.containsEntry("dueDate", null);
 	}
 
@@ -243,7 +246,8 @@ class CardApiTest {
 
 		// 応答: 7項目だけ。値は、title の前後の空白が除かれ、position はその列の最大値 + 1
 		Map<String, Object> card = JsonPath.read(body, "$");
-		assertThat(card).containsOnlyKeys("id", "title", "listId", "dueDate", "position", "createdAt", "updatedAt")
+		assertThat(card).containsOnlyKeys("id", "title", "listId", "dueDate", "position", "description", "priority",
+				"createdAt", "updatedAt")
 				.containsEntry("title", "テスト: 登録")
 				.containsEntry("listId", "doing")
 				.containsEntry("dueDate", "2026-12-31")

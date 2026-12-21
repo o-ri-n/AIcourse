@@ -33,7 +33,7 @@ class CardServiceTest {
 	private final CardService cardService = new CardService(cardRepository);
 
 	private static Card card(long id, String listId) {
-		return new Card(id, "テスト", listId, null, 0, Instant.EPOCH, Instant.EPOCH);
+		return new Card(id, "テスト", listId, null, 0, "", "medium", Instant.EPOCH, Instant.EPOCH);
 	}
 
 	// ---- 指定なし ----

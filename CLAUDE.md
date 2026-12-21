@@ -2,8 +2,8 @@
 
 ## プロジェクト構成
 - 現行アプリ: `index.html` / `script.js` / `style.css`(localStorage に保存)
-- React 版: `frontend/`(React、TypeScript、Vite、Tailwind CSS)。`GET /api/cards` のカードを表示し、各列の登録フォームから `POST /api/cards` でカードを登録する画面(現行アプリとは別)。編集・削除などの操作は未実装
-- バックエンド: `backend/`(Spring Boot、Java 25、Gradle)。読み取りの REST API と、登録の REST API(`POST /api/cards`)は実装済み。更新・削除の API は未実装
+- React 版: `frontend/`(React、TypeScript、Vite、Tailwind CSS)。`GET /api/cards` のカードを表示し、各列の登録フォームから `POST /api/cards` でカードを登録し、詳細モーダルでの編集と、↑ ↓ ボタンでの同じ列内の並べ替え(`PUT`)ができる画面(現行アプリとは別)。削除などの操作は未実装
+- バックエンド: `backend/`(Spring Boot、Java 25、Gradle)。読み取りの REST API と、登録(`POST /api/cards`)、更新・並べ替え(`PUT /api/cards/{id}`、`PUT /api/cards/{id}/position`)の REST API は実装済み。削除の API は未実装
 - DB: `docker-compose.yml`(PostgreSQL 16)、`db/schema.sql`(手動で実行)
 - 起動と確認の手順は `README.md` を参照
 
