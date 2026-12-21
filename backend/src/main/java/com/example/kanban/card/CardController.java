@@ -2,16 +2,23 @@ package com.example.kanban.card;
 
 import java.util.List;
 
+import java.net.URI;
+
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.util.MultiValueMap;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
+import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
-/** カードの読み取り API。仕様は API_DESIGN.md を参照。 */
+/** カードの読み取りと登録の API。仕様は API_DESIGN.md を参照。 */
 @RestController
 @RequestMapping("/api/cards")
 public class CardController {
@@ -30,6 +37,23 @@ public class CardController {
 	@GetMapping
 	public List<Card> findAll(@RequestParam MultiValueMap<String, String> params) {
 		return cardService.findAll(params.get("listId"));
+	}
+
+	/**
+	 * POST /api/cards: カードを1件登録する(API_DESIGN.md の「9」)。
+	 * 成功時は 201 と、登録したカード1件を返す。Location には、そのカードの取得 URL を入れる。
+	 * 入力が不正な場合、壊れた JSON、本文なしは 400。JSON 以外の Content-Type は 415。
+	 */
+	@PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
+	public ResponseEntity<Card> create(@RequestBody CreateCardRequest request) {
+		Card card = cardService.create(
+				request.titleAsString(), request.listIdAsString(), request.dueDateAsString());
+		// リクエストの URL(クエリ文字列を除く)に /{id} を付けて組み立てる。ホスト名やポート番号は固定しない
+		URI location = ServletUriComponentsBuilder.fromCurrentRequestUri()
+				.path("/{id}")
+				.buildAndExpand(card.id())
+				.toUri();
+		return ResponseEntity.created(location).body(card);
 	}
 
 	/** GET /api/cards/{id} */

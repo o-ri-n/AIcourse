@@ -1,6 +1,6 @@
-import type { Card } from '../types/card'
+import type { Card, CreateCardRequest } from '../types/card'
 
-/** HTTP のエラー応答(200 以外)を表すエラー */
+/** 成功として扱わない HTTP 応答を表すエラー(GET は 2xx 以外、POST は 201 以外) */
 export class HttpError extends Error {
   readonly status: number
 
@@ -22,4 +22,61 @@ export async function fetchCards(signal?: AbortSignal): Promise<Card[]> {
     throw new HttpError(response.status)
   }
   return (await response.json()) as Card[]
+}
+
+/** 201 を受信したが、本文を JSON として読めなかった。登録は済んでいる */
+export class CreatedButUnreadableError extends Error {
+  constructor() {
+    super('201 を受信したが、本文を読めなかった')
+    this.name = 'CreatedButUnreadableError'
+  }
+}
+
+/** 登録(POST)の結果の分類 */
+export type CreateOutcome =
+  /** 登録済み(201 を受信した) */
+  | { kind: 'created' }
+  /** 登録されていないと確定している(backend が保存前に拒否する 400、415) */
+  | { kind: 'rejected'; status: number }
+  /** 登録されたか分からない(通信切断、5xx、その他の HTTP 応答など) */
+  | { kind: 'unconfirmed' }
+
+/**
+ * createCard が投げた例外を、登録の結果に分類する。
+ * 登録されていないと確定できるのは、backend が保存前に拒否する 400 と 415 だけ。
+ * それ以外は、サーバーに届いて保存された可能性があるため、すべて未確認として扱う。
+ */
+export function classifyCreateError(error: unknown): CreateOutcome {
+  if (error instanceof CreatedButUnreadableError) {
+    return { kind: 'created' }
+  }
+  if (error instanceof HttpError && (error.status === 400 || error.status === 415)) {
+    return { kind: 'rejected', status: error.status }
+  }
+  return { kind: 'unconfirmed' }
+}
+
+/**
+ * POST /api/cards: カードを1件登録し、登録したカード(201 の本文)を返す(API_DESIGN.md の「9」)。
+ * 成功は 201 だけ。201 以外は HttpError、通信失敗は fetch の TypeError がそのまま投げられる。
+ * 201 を受信したあとに本文を読めない場合は、登録済みなので CreatedButUnreadableError を投げる。
+ * 投げられた例外の分類は classifyCreateError を使う。
+ * 自動での再送はしない(再送すると二重に登録されるおそれがあるため)。
+ * 入力の最終的な検証は backend が行う。
+ */
+export async function createCard(request: CreateCardRequest, signal?: AbortSignal): Promise<Card> {
+  const response = await fetch('/api/cards', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(request),
+    signal,
+  })
+  if (response.status !== 201) {
+    throw new HttpError(response.status)
+  }
+  try {
+    return (await response.json()) as Card
+  } catch {
+    throw new CreatedButUnreadableError()
+  }
 }

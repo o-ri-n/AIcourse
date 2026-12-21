@@ -2,6 +2,7 @@ package com.example.kanban.card;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Types;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.List;
@@ -10,7 +11,10 @@ import java.util.Optional;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
-/** cards テーブルからカードを読み取る。データは変更しない(SELECT のみ)。 */
+/**
+ * cards テーブルへのアクセス。読み取り(SELECT)と、新しいカードの登録(INSERT)を行う。
+ * 既存のカードの更新・削除はしない。
+ */
 @Repository
 public class CardRepository {
 
@@ -55,6 +59,32 @@ public class CardRepository {
 				.param("id", id)
 				.query(CardRepository::toCard)
 				.optional();
+	}
+
+	/**
+	 * 新しいカードを登録し、登録したカードを返す。
+	 * position は、登録先の列の最大値 + 1(その列にカードがなければ 0)。算出と登録は1つの SQL 文で行う。
+	 * id、created_at、updated_at は、データベースが設定する。
+	 * 値の検証(title の空白、listId の値、dueDate の形式)は行わない(呼び出す側で検証済みであること)。
+	 * dueDate が null の場合は、期限なしとして登録する。
+	 * 同時登録の排他制御はしない(同じ列への同時登録では、position が重複する可能性がある)。
+	 */
+	public Card insert(String title, String listId, LocalDate dueDate) {
+		return jdbcClient.sql("""
+				insert into cards (title, list_id, due_date, position)
+				select cast(:title as text),
+				       cast(:listId as varchar(10)),
+				       cast(:dueDate as date),
+				       coalesce(max(position), -1) + 1
+				from cards
+				where list_id = cast(:listId as varchar(10))
+				returning id, title, list_id, due_date, position, created_at, updated_at
+				""")
+				.param("title", title)
+				.param("listId", listId)
+				.param("dueDate", dueDate, Types.DATE)
+				.query(CardRepository::toCard)
+				.single();
 	}
 
 	/** 検索結果の1行を Card に変換する。 */

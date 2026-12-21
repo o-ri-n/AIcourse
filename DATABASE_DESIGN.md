@@ -20,8 +20,8 @@
 | SQL の基本操作(INSERT / SELECT / WHERE / DELETE)の確認 | 確認済み(2026-11-24。確認用のデータは削除済み) |
 | Spring Boot からの `cards` テーブルの参照 | 確認済み(`DatabaseConnectionTest` の4件が成功) |
 | `cards` テーブルのデータ件数 | 8件(2026-12-05 の作業時点の状態。今後の操作で変わる)。内訳は、`db/seed.sql` のサンプル 5 件と、React 版の表示確認のために SQL で追加した試験データ 3 件(id 156、157、158。タイトルは「確認用: 〜」)。試験データは、削除せずに残している |
-| REST API | 読み取り(一覧取得、`listId` による列の絞り込み、1件取得)のみ実装済み([API_DESIGN.md](./API_DESIGN.md))。登録・更新・削除は**未実装** |
-| フロントエンドとバックエンド(PostgreSQL)の連携 | **読み取りのみ、React 版(`frontend/`)が連携済み**(Issue #9。API 経由で表示するだけ)。**現行アプリ(`index.html`、localStorage 版)は、連携していない**。追加・更新・削除の連携は未実装 |
+| REST API | 読み取り(一覧取得、`listId` による列の絞り込み、1件取得)と、登録(`POST /api/cards`。Issue #13)が実装済み([API_DESIGN.md](./API_DESIGN.md))。更新・削除は**未実装** |
+| フロントエンドとバックエンド(PostgreSQL)の連携 | **読み取りと登録が、React 版(`frontend/`)で連携済み**(Issue #9: API 経由で表示。Issue #13: 各列の登録フォームから登録)。**現行アプリ(`index.html`、localStorage 版)は、連携していない**。更新・削除の連携は未実装 |
 | サンプルデータの登録(`db/seed.sql`) | 実施済み(「4.6」) |
 | localStorage のデータの移行 | 未実施 |
 
@@ -131,9 +131,9 @@ erDiagram
 
 ---
 
-## 4. PostgreSQL テーブル設計(cards)【作成済み・現行アプリとは未連携・React 版が読み取りのみ連携】
+## 4. PostgreSQL テーブル設計(cards)【作成済み・現行アプリとは未連携・React 版が読み取りと登録で連携】
 
-本章は、PostgreSQL に作成した `cards` テーブルの設計である。現行アプリ(「2.」「3.」。`index.html`、localStorage 版)は、このテーブルを使っていない。読み取りの REST API(一覧取得、`listId` による列の絞り込み、1件取得)は実装済みである([API_DESIGN.md](./API_DESIGN.md))。React 版(`frontend/`)は、その API でカードを取得して表示するだけである([SCREEN_DESIGN.md](./SCREEN_DESIGN.md) の S1-R)。登録・更新・削除の API と、それらの画面との連携は**未実装**である。
+本章は、PostgreSQL に作成した `cards` テーブルの設計である。現行アプリ(「2.」「3.」。`index.html`、localStorage 版)は、このテーブルを使っていない。読み取りの REST API(一覧取得、`listId` による列の絞り込み、1件取得)と、登録の REST API(`POST /api/cards`)は実装済みである([API_DESIGN.md](./API_DESIGN.md))。React 版(`frontend/`)は、その API でカードを取得して表示し、各列の登録フォームからカードを登録する([SCREEN_DESIGN.md](./SCREEN_DESIGN.md) の S1-R)。更新・削除の API と、それらの画面との連携は**未実装**である。
 
 テーブルは `cards` の1つだけである。列(todo / doing / done)は固定値のため、テーブルにはせず、`list_id` の CHECK 制約で表す。作成の SQL は [db/schema.sql](./db/schema.sql) にある(実行は手動。既にテーブルがある状態で再実行するとエラーになる)。
 
@@ -166,11 +166,11 @@ erDiagram
 - 期限切れは**保存しない**。現行と同じ条件(期限あり、かつ「完了」列以外、かつ今日より前)で、表示のたびに判定する。
 - 矢印移動の移動先での表示位置は、現行の要件どおり**定めない**(末尾に固定する仕様変更は行わない)。同じ列の中の並べ替えの詳細は、**実装時に改めて確認する**。
 
-### 4.3 `position` の管理(未実装・今後のバックエンドで管理する)
+### 4.3 `position` の管理(登録時の採番は実装済み。それ以外は未実装)
 
-- `position` は、列ごとに 0, 1, 2…と欠番のない連番にする想定である。
+- `position` は、列ごとに 0, 1, 2…と欠番のない連番にする想定である。**登録(`POST /api/cards`)では、その列の `position` の最大値 + 1(空の列は 0)とし、既存のカードの `position` は変更しない(詰め直さない。[API_DESIGN.md](./API_DESIGN.md) の「9.7」)。** 既存のデータに欠番や重複があっても、最大値 + 1 とする。
 - **連番を保つこと、および同じ列で `position` が重複しないことは、データベースでは保証していない**(UNIQUE 制約がないため)。今後のバックエンド(Spring Boot)の実装で、追加・移動・削除のたびに詰め直すなど、アプリ側で管理する。
-- 追加・並べ替え・移動・削除の具体的な更新方法は、書き込みの API の実装時に決める。現時点では未実装である。
+- 登録時の採番は、上のとおり実装済みである。並べ替え・移動・削除の具体的な更新方法(詰め直すかどうかを含む)は、それぞれの API の実装時に決める。現時点では未実装である。**同じ列に、ほぼ同時に登録すると、`position` が重複する可能性がある**(排他制御はしない。[API_DESIGN.md](./API_DESIGN.md) の「9.9」。表示順は `position`、`id` の順で固定される)。
 - 読み取り API は `position` を変更しない。取得時の並び順は [API_DESIGN.md](./API_DESIGN.md) の「5.1」を参照する。
 
 ### 4.4 `updated_at` の扱い
