@@ -137,15 +137,46 @@ public class CardService {
 	 * </ol>
 	 */
 	public Card move(long id, Long position) {
-		if (position == null || position < 0) {
+		return moveInternal(id, position, null);
+	}
+
+	/**
+	 * listId を指定して、カードを動かす(Issue #17)。API_DESIGN.md の「10.3」を参照する。
+	 * listId が null の場合は、省略とは扱わず、400(省略は、2 引数の move で表す。省略と null を区別する)。
+	 * <ol>
+	 * <li>型・必須・負数・listId の値(400): position が null または負数。listId が todo / doing / done 以外。</li>
+	 * <li>カードの存在(404)。</li>
+	 * <li>上限(400): 現在の列と同じ列なら、列のカード数 - 1 まで。別の列なら、移動先のカード数まで。</li>
+	 * </ol>
+	 * 現在の列と同じ列の場合は、同じ列の中の移動(Issue #15)と同じ処理を行う。
+	 */
+	public Card move(long id, Long position, String listId) {
+		if (listId == null) {
+			throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+		}
+		return moveInternal(id, position, listId);
+	}
+
+	/** listIdOrNull が null の場合だけ、listId の省略(2 引数の move)として扱う。 */
+	private Card moveInternal(long id, Long position, String listIdOrNull) {
+		String listId = listIdOrNull;
+		if (position == null || position < 0 || (listId != null && !isValidListId(listId))) {
 			throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
 		}
 		Card card = cardRepository.findById(id)
 				.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
-		if (position > cardRepository.countByListId(card.listId()) - 1) {
+		if (listId == null || listId.equals(card.listId())) {
+			if (position > cardRepository.countByListId(card.listId()) - 1) {
+				throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+			}
+			return cardRepository.move(id, position.intValue())
+					.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+		}
+		// 別の列へ移動する。末尾への挿入を許すため、上限は移動先のカード数(空の列は 0 だけ)
+		if (position > cardRepository.countByListId(listId)) {
 			throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
 		}
-		return cardRepository.move(id, position.intValue())
+		return cardRepository.moveToList(id, position.intValue(), listId)
 				.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
 	}
 

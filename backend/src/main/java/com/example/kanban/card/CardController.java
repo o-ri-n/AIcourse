@@ -1,6 +1,7 @@
 package com.example.kanban.card;
 
 import java.util.List;
+import java.util.Optional;
 
 import java.net.URI;
 
@@ -68,12 +69,18 @@ public class CardController {
 	}
 
 	/**
-	 * PUT /api/cards/{id}/position: 同じ列の中で、カードを表示順の指定の位置に動かす(API_DESIGN.md の「10.3」)。
+	 * PUT /api/cards/{id}/position: カードを表示順の指定の位置に動かす(API_DESIGN.md の「10.3」)。
+	 * listId を省略すると、同じ列の中で動かす。現在の列と異なる listId を指定すると、その列へ移動する(Issue #17)。
 	 * 成功時は 200 と、動かしたカード1件を返す。
 	 */
 	@PutMapping(value = "/{id}/position", consumes = MediaType.APPLICATION_JSON_VALUE)
 	public Card move(@PathVariable long id, @RequestBody MoveCardRequest request) {
-		return cardService.move(id, request.positionAsLong());
+		// listId の省略(キーがない)は、従来どおりの 2 引数。明示的な null と文字列以外は、ここで 400 になる
+		Optional<String> listId = request.listIdOrAbsent();
+		if (listId.isEmpty()) {
+			return cardService.move(id, request.positionAsLong());
+		}
+		return cardService.move(id, request.positionAsLong(), listId.get());
 	}
 
 	/** GET /api/cards/{id} */

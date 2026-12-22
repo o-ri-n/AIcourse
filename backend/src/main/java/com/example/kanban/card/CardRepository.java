@@ -176,6 +176,56 @@ public class CardRepository {
 		return findById(id);
 	}
 
+	/**
+	 * カードを、別の列(targetListId)の index 番目(移動先の表示順の 0 始まり。position、id の順)に移動し、
+	 * 動かしたカードを返す(Issue #17)。該当の id がなければ、何も変更せず、空を返す。
+	 * 移動先の列の position を、動かしたカードを含めて 0 から連番に振り直し、移動元の列の position も、
+	 * 動かしたカードを除いて 0 から連番に振り直す。動かしたカードだけ、list_id と updated_at(now())を変える。
+	 * 他のカードの内容と updated_at は変えない。index が移動先の範囲を超える場合は末尾に入れる
+	 * (呼び出す側で、範囲を検証済みであること。targetListId の値も、検証済みであること)。
+	 * すべて、1つのトランザクションで行う(途中で失敗したら、移動元と移動先の両方が、変更前のままになる)。
+	 * targetListId が現在の列と同じ場合は、同じ列の中の移動(move)と同じ処理にする。
+	 */
+	@Transactional
+	public Optional<Card> moveToList(long id, int index, String targetListId) {
+		Optional<String> sourceListId = jdbcClient.sql("select list_id from cards where id = :id")
+				.param("id", id)
+				.query(String.class)
+				.optional();
+		if (sourceListId.isEmpty()) {
+			return Optional.empty();
+		}
+		if (sourceListId.get().equals(targetListId)) {
+			return move(id, index);
+		}
+		List<Long> targetIds = jdbcClient.sql("select id from cards where list_id = :listId order by position, id")
+				.param("listId", targetListId)
+				.query(Long.class)
+				.list();
+		targetIds.add(Math.min(index, targetIds.size()), id);
+		jdbcClient.sql("update cards set list_id = :listId, updated_at = now() where id = :id")
+				.param("listId", targetListId)
+				.param("id", id)
+				.update();
+		writePositions(targetIds);
+		// 動かしたカードは、すでに移動先の列にあるため、移動元の列の ID の一覧には含まれない
+		writePositions(jdbcClient.sql("select id from cards where list_id = :listId order by position, id")
+				.param("listId", sourceListId.get())
+				.query(Long.class)
+				.list());
+		return findById(id);
+	}
+
+	/** ids の順に、position を 0 から連番にする。updated_at は変えない。 */
+	private void writePositions(List<Long> ids) {
+		for (int i = 0; i < ids.size(); i++) {
+			jdbcClient.sql("update cards set position = :position where id = :id")
+					.param("position", i)
+					.param("id", ids.get(i))
+					.update();
+		}
+	}
+
 	/** 指定した列のカードの position を、position、id の順に、0 から連番に振り直す。updated_at は変えない。 */
 	private void renumber(String listId) {
 		jdbcClient.sql("""
