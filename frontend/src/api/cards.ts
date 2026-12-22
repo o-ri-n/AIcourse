@@ -1,4 +1,4 @@
-import type { Card, CreateCardRequest, UpdateCardRequest } from '../types/card'
+import type { Card, CreateCardRequest, ListId, UpdateCardRequest } from '../types/card'
 
 /** 成功として扱わない HTTP 応答を表すエラー(GET は 2xx 以外、POST は 201 以外) */
 export class HttpError extends Error {
@@ -115,15 +115,17 @@ export async function updateCard(id: number, request: UpdateCardRequest): Promis
 }
 
 /**
- * PUT /api/cards/{id}/position: 同じ列の中で、カードを表示順の index 番目(0 始まり)に動かす
- * (API_DESIGN.md の「10.3」)。index は DB の position の値ではなく、列に表示されている順のインデックス。
+ * PUT /api/cards/{id}/position: カードを、表示順の index 番目(0 始まり)に動かす(API_DESIGN.md の「10.3」)。
+ * index は DB の position の値ではなく、移動後にそのカードが入る、列に表示されている順のインデックス。
+ * listId を省略すると、同じ列の中で動かす。現在の列と異なる listId を渡すと、その列の index 番目へ移動する
+ * (Issue #17)。listId を渡したときだけ、本文に含める(省略と、null や不正な値は、API が区別する)。
  * 成功は 200 だけ。それ以外は updateCard と同じ。
  */
-export async function moveCard(id: number, index: number): Promise<void> {
+export async function moveCard(id: number, index: number, listId?: ListId): Promise<void> {
   const response = await fetch(`/api/cards/${id}/position`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ position: index }),
+    body: JSON.stringify(listId === undefined ? { position: index } : { position: index, listId }),
   })
   if (response.status !== 200) {
     throw new HttpError(response.status)

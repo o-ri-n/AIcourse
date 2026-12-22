@@ -3,7 +3,9 @@ package com.example.kanban.card;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -162,6 +164,61 @@ class CardUpdateControllerTest {
 	void moveReturns415ForNonJsonContentType() throws Exception {
 		mockMvc.perform(put("/api/cards/7/position").contentType(MediaType.TEXT_PLAIN).content("{\"position\":0}"))
 				.andExpect(status().isUnsupportedMediaType());
+		verifyNoInteractions(cardService);
+	}
+
+	// ---- PUT /api/cards/{id}/position: listId(Issue #17) ----
+
+	@Test
+	void moveWithListIdCallsThreeArgServiceOnly() throws Exception {
+		when(cardService.move(7, 0L, "doing")).thenReturn(updatedCard(7));
+
+		putJson("/api/cards/7/position", "{\"position\":0,\"listId\":\"doing\"}")
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.id").value(7));
+
+		verify(cardService).move(7, 0L, "doing");
+		verify(cardService, never()).move(anyLong(), any()); // 2 引数の move は呼ばない
+	}
+
+	@Test
+	void moveWithoutListIdCallsTwoArgServiceOnly() throws Exception {
+		when(cardService.move(7, 1L)).thenReturn(updatedCard(7));
+
+		putJson("/api/cards/7/position", "{\"position\":1,\"foo\":\"bar\"}").andExpect(status().isOk());
+
+		verify(cardService).move(7, 1L);
+		verify(cardService, never()).move(anyLong(), any(), any()); // 省略は、従来の 2 引数のまま
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = { "{\"position\":0,\"listId\":null}", "{\"position\":0,\"listId\":1}",
+			"{\"position\":0,\"listId\":1.5}", "{\"position\":0,\"listId\":true}",
+			"{\"position\":0,\"listId\":[\"doing\"]}", "{\"position\":0,\"listId\":{\"a\":1}}",
+			"{\"listId\":null}" })
+	void moveReturns400ForNullOrNonStringListIdWithoutCallingService(String body) throws Exception {
+		putJson("/api/cards/7/position", body).andExpect(status().isBadRequest());
+
+		verifyNoInteractions(cardService); // 省略とみなして、同じ列の中の移動をすることはない
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = { "", "TODO", " todo", "todo ", "unknown" })
+	void moveWithStringListIdPassesItToTheServiceWhichRejectsInvalidValues(String listId) throws Exception {
+		when(cardService.move(anyLong(), any(), anyString()))
+				.thenThrow(new ResponseStatusException(HttpStatus.BAD_REQUEST));
+
+		putJson("/api/cards/7/position", "{\"position\":0,\"listId\":\"" + listId + "\"}")
+				.andExpect(status().isBadRequest());
+
+		verify(cardService).move(7, 0L, listId);
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = { "[]", "\"doing\"", "123", "null" })
+	void moveReturns400ForBodyThatIsNotAnObject(String body) throws Exception {
+		putJson("/api/cards/7/position", body).andExpect(status().isBadRequest());
+
 		verifyNoInteractions(cardService);
 	}
 }

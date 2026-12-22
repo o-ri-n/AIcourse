@@ -14,11 +14,11 @@ ToDo・進行中・完了の3列でタスクを管理する、カンバン方式
 | 項目 | 現行アプリ(localStorage 版) | React 版 |
 |---|---|---|
 | 場所 | `index.html` / `script.js` / `style.css` | `frontend/` |
-| できること | カードの追加・編集・削除・移動などの操作 | **表示・登録・更新**(カードの表示、各列からの新規登録、詳細モーダルでの編集・完了・列の移動、↑ ↓ ボタンでの並べ替え。削除などは未実装) |
+| できること | カードの追加・編集・削除・移動などの操作 | **表示・登録・更新**(カードの表示、各列からの新規登録、詳細モーダルでの編集・完了・列の移動、ドラッグ&ドロップでの移動・並べ替え、優先度順・期限順の表示ソート。削除などは未実装) |
 | データの保存先 | ブラウザの localStorage | PostgreSQL(REST API 経由で読み取り・登録する) |
 | 起動 | `index.html` をブラウザで開く | データベース、backend、frontend の起動が必要 |
 
-## 機能の実装状況(2026-12-21時点)
+## 機能の実装状況(2026-12-22時点)
 
 ### 画面
 
@@ -28,9 +28,10 @@ ToDo・進行中・完了の3列でタスクを管理する、カンバン方式
 | カードの追加(登録) | 実装済み | 実装済み(各列の登録フォーム。Issue #13) |
 | カードの編集 | 実装済み(タイトル) | 実装済み(詳細モーダルで、タイトル・詳細内容・期限・優先度。Issue #15) |
 | カードの削除 | 実装済み | 未実装 |
-| 列の移動 | 実装済み(矢印ボタン) | 実装済み(詳細モーダルのステータス変更と「完了にする」。矢印ボタンは未実装。Issue #15) |
-| 同じ列内の並べ替え | 実装済み(ドラッグ&ドロップ) | 実装済み(↑ ↓ ボタン。Issue #15) |
-| ドラッグ&ドロップでの移動・並べ替え | 実装済み | 未実装 |
+| 列の移動 | 実装済み(矢印ボタン) | 実装済み(詳細モーダルのステータス変更と「完了にする」(Issue #15)、ドラッグ&ドロップ(Issue #17)。矢印ボタンは未実装) |
+| 同じ列内の並べ替え | 実装済み(ドラッグ&ドロップ) | 実装済み(ドラッグ&ドロップ。Issue #17。↑ ↓ ボタンは、Issue #15 で実装し、Issue #17 で廃止した) |
+| ドラッグ&ドロップでの移動・並べ替え | 実装済み | 実装済み(列内・列間。Issue #17) |
+| 表示ソート(優先度順・期限順) | なし | 実装済み(表示だけで、DB の並び順は変わらない。Issue #17) |
 | 優先度・詳細内容 | なし | 実装済み(Issue #15) |
 | 期限の表示 | 実装済み | 実装済み |
 | 期限の設定(追加時) | 実装済み | 実装済み(登録フォームの期限欄) |
@@ -45,7 +46,7 @@ ToDo・進行中・完了の3列でタスクを管理する、カンバン方式
 |---|---|
 | カードの一覧取得、列(`listId`)での絞り込み、1件取得 | 実装済み |
 | カードの登録(`POST /api/cards`) | 実装済み |
-| カードの更新(`PUT /api/cards/{id}`)と、同じ列内の並び替え(`PUT /api/cards/{id}/position`) | 実装済み(Issue #15) |
+| カードの更新(`PUT /api/cards/{id}`)と、並び替え・列間の移動(`PUT /api/cards/{id}/position`。別の列へは、任意の `listId` を指定) | 実装済み(Issue #15。列間の移動は Issue #17) |
 | カードの削除 | 未実装 |
 
 完了条件と画面の詳細は、[FUNCTIONAL_REQUIREMENTS.md](./FUNCTIONAL_REQUIREMENTS.md) と [SCREEN_DESIGN.md](./SCREEN_DESIGN.md) を参照する。
@@ -122,8 +123,13 @@ AIcourse/
 - [Issue テンプレート](./.github/ISSUE_TEMPLATE/task.md) — Issue を作成するときの形式
 - [Pull Request テンプレート](./.github/pull_request_template.md) — Pull Request を作成するときの形式
 
-## 現在の状況(2026-12-21 に更新。各項目の日付に注意)
+## 現在の状況(2026-12-22 に更新。各項目の日付に注意)
 
+- **2026-12-22 時点(Issue #17。ドラッグ&ドロップと表示ソート)**: `PUT /api/cards/{id}/position` に、任意の `listId` を追加し(別の列への移動)、React 版に、ドラッグ&ドロップ(列内・列間。挿入位置の線、移動先の列の強調)と、優先度順・期限順の表示ソートを実装した。↑ ↓ ボタンは廃止した。表示ソートは表示だけで、DB の並び順は変わらない。DB のスキーマは変更していない。
+  - **backend の自動テスト: 386 件(既存の 339 件を含む。追加 47 件。A 381 件 + B 5 件)が成功。失敗 0、エラー 0、スキップ 0。** 実行方法は「推奨する実行手順(2 段階)」の関数を使った実行用スクリプト(`--offline` 付き。README のコードのままの実行ではない)。
+  - **frontend**: 型チェック(`tsc -b`)、lint(oxlint)、ビルド(`vite build`)が成功した。lint の警告は、既知の 1 件(`src/App.tsx:68:5`)だけで、増えていない。ソート関数の使い捨てテスト(リポジトリ外)は、8 件が成功した。frontend に、自動テストの環境はない。
+  - **ブラウザ(ユーザーの操作と報告)と DB の確認**: ドラッグ&ドロップ(同じ列、別の列)、既存機能(完了、編集、ステータス変更)、優先度順・期限順の表示ソート、ソート中のドラッグ禁止、手動順への復帰が合格した。ブラウザの実際の通信で、移動 API の PUT が 200 を返したことを確認した。DB は、読み取り専用の SQL で、`kanban` が 32 件(todo 19、doing 6、done 7)、IDENTITY 334 / true、`kanban_test` が 0 件、IDENTITY 482 / true であること、確認用カード(ID 333、334)以外の既存の 30 件が、MD5 の対象の 7 カラムで変わっていないことを確認した(`description` と `priority` は、比較の対象外)。基準値と内訳は、[API_DESIGN.md](./API_DESIGN.md) の「10.9」と [SCREEN_DESIGN.md](./SCREEN_DESIGN.md) を参照する。
+  - **未確認(合格扱いにしていない)**: `curl.exe` による個別の確認(`listId` 付きの PUT を含む)、カードがない列への移動(ブラウザ)、登録フォーム(変更後)、移動 API の失敗時と一覧の再取得の失敗時の画面、移動の通信中・再取得中の操作の制限、Firefox など Chromium 以外、列をまたぐ移動の途中失敗時のロールバックの実動作(API_DESIGN.md の U12)、バックアップからの実際の復元(Issue #15)。
 - **2026-12-21 時点(Issue #15。カードの更新機能)**: 更新 API(`PUT /api/cards/{id}`、`PUT /api/cards/{id}/position`)と、React 版の詳細モーダル(編集、ステータス変更、完了にする)、↑ ↓ ボタンによる並べ替えを実装した。`cards` テーブルに `description` と `priority` を追加し(既存のデータは維持。変更の前に、`pg_dump` とボリュームの tar で、リポジトリ外に復元可能なバックアップを取得した)、GET と POST の応答は 9 項目になった。PostgreSQL の公開先は、`127.0.0.1` に限定した。
   - **backend の自動テスト: 339 件(A 334 件 + B 5 件)が成功。失敗 0、エラー 0、スキップ 0。** 接続先の違う 2 回の実行の合計である(下の「推奨する実行手順(2 段階)」。A は `kanban_test`、B は `kanban` への読み取りのみ)。既存の GET・POST のテストも成功した。
   - **frontend は、型チェック(`tsc -b`)、lint(oxlint)、ビルド(`vite build`)が、いずれも終了コード 0** だった。lint の警告は、既知の 1 件(`src/App.tsx:68:5`)だけで、増えていない。
@@ -148,7 +154,7 @@ AIcourse/
 - `cards` テーブルには、`db/seed.sql` で投入したサンプルデータ5件を、今後の学習と確認に活用するため残している(2026-12-03 の時点も、2026-12-04 の確認でも5件で、内容は変わっていない。今後の操作で変わる)。テスト専用の空のデータベース `kanban_test` も作成した。
 - 2026-12-05 に、React 版の表示確認のため、SQL で試験データ 3 件(id 156、157、158。タイトルは「確認用: 〜」)を追加した。**2026-12-05 時点の `cards` は 8 件(サンプル 5 件 + 試験データ 3 件)だった。** その後の動作確認で、テストカードを登録しており、現在の件数は 8 件より多い(件数は操作で変わるため、ここには書かない)。 試験データは、`db/seed.sql` のサンプルとは別のもので、削除せずに残している(今後の操作で変わる)。
 - **PostgreSQL のポート(5432 番)は、このパソコン内(`127.0.0.1`)だけに公開する設定にした(Issue #15。2026-12-21)。** 使う前に、下の「セキュリティ上の注意」を読むこと。
-- **登録の API(`POST /api/cards`)は実装済み(Issue #13)。更新の API(`PUT /api/cards/{id}`、`PUT /api/cards/{id}/position`)も実装済み(Issue #15)。削除の API は未実装。フロントエンドとバックエンドの連携は、読み取り、登録、更新(React 版の表示、登録フォーム、詳細モーダル、↑ ↓ ボタン)である。**
+- **登録の API(`POST /api/cards`)は実装済み(Issue #13)。更新の API(`PUT /api/cards/{id}`、`PUT /api/cards/{id}/position`)も実装済み(Issue #15)。削除の API は未実装。フロントエンドとバックエンドの連携は、読み取り、登録、更新(React 版の表示、登録フォーム、詳細モーダル、ドラッグ&ドロップ。↑ ↓ ボタンは、Issue #17 で廃止した)である。**
 
 ## セキュリティ上の注意(PostgreSQL のポート公開)
 
@@ -395,15 +401,15 @@ function Test-TestConnectionTarget {
 
 > **現在は、この手順を推奨する。** 下の「通常のテスト」(1 回で全件を実行する旧手順)は、通常のデータベース `kanban` に接続する `CardApiTest` も実行するため、**`kanban` の IDENTITY の状態(`last_value`、`is_called`)が進む**。この手順は、`kanban` の IDENTITY を進めないために、テストを 2 回に分ける。
 
-| 実行 | 対象 | 設定する環境変数 | 接続先 | 件数(2026-12-21。Issue #15 で 3 クラス 75 件を追加) |
+| 実行 | 対象 | 設定する環境変数 | 接続先 | 件数(2026-12-22。Issue #17 で 3 クラスに 47 件を追加。2026-12-21 は A 334 件) |
 |---|---|---|---|---|
-| A | `com.example.kanban.card.*`(9 クラス) | `DB_NAME=kanban_test`、`RUN_EMPTY_DB_TEST=true`。そのシェルの中だけで設定し、`finally` で、実行前の状態に必ず戻す | DB 接続先を `kanban_test` とする環境設定 | 334 件 |
+| A | `com.example.kanban.card.*`(9 クラス) | `DB_NAME=kanban_test`、`RUN_EMPTY_DB_TEST=true`。そのシェルの中だけで設定し、`finally` で、実行前の状態に必ず戻す | DB 接続先を `kanban_test` とする環境設定 | 381 件 |
 | B | `DatabaseConnectionTest`、`KanbanBackendApplicationTests`(2 クラス) | なし。ここでの「なし」は、`DB_NAME` など、接続先やテストの実行条件を上書きする環境変数(事前確認の関数が確認する対象)が未設定という意味に限る | 環境変数なし(既定は `kanban`) | 5 件 |
 
 - A の 9 クラスには、実際に `kanban_test` へ接続するテストと、Service を差し替えるテスト、単体テストが含まれる。**9 クラスすべてが `kanban_test` に接続した、という意味ではない。**
 - B で実際に `kanban` に接続したことは、`DatabaseConnectionTest` が実行時に `current_database()` で確認する。
-- 合計(2026-12-19 は 264 件、2026-12-21 は 339 件 = A 334 件 + B 5 件)は、**接続先の違う 2 回の実行の合計**で、単一の全件実行ではない。2026-12-19 に、A の前に実行した A0(`CardApiEmptyDatabaseTest` だけ。4 件)は、A に含まれ、重複して加算していない(2026-12-21 は、A0 を実行していない)。
-- **クラス構成と件数(2026-12-21 時点の期待値。2026-12-19 の 6 クラス 259 件に、Issue #15 で追加した 3 クラス 75 件を加えた):** A は、`CardApiEmptyDatabaseTest`(4)、`CardApiEmptyListTest`(14)、`CardApiTest`(74)、`CardCreateControllerTest`(56)、`CardCreateEmptyDatabaseTest`(5)、`CardServiceTest`(106)、`CardUpdateServiceTest`(35)、`CardUpdateControllerTest`(23)、`CardUpdateEmptyDatabaseTest`(17)の 9 クラス 334 件。B は、`DatabaseConnectionTest`(4)、`KanbanBackendApplicationTests`(1)の 2 クラス 5 件。不足、重複、想定外のクラス、クラスごとの件数の不一致があれば、成功と判定しない。**テストを追加・削除したら、コードの `-ExpectedCounts` と、この記述を見直す。**
+- 合計(2026-12-19 は 264 件、2026-12-21 は 339 件 = A 334 件 + B 5 件、2026-12-22 は 386 件 = A 381 件 + B 5 件)は、**接続先の違う 2 回の実行の合計**で、単一の全件実行ではない。2026-12-19 に、A の前に実行した A0(`CardApiEmptyDatabaseTest` だけ。4 件)は、A に含まれ、重複して加算していない(2026-12-21 は、A0 を実行していない)。
+- **クラス構成と件数(2026-12-22 時点の期待値。2026-12-19 の 6 クラス 259 件に、Issue #15 で追加した 3 クラス 75 件(2026-12-21 は 334 件)を加え、Issue #17 で、その 3 クラスに 47 件を追加した):** A は、`CardApiEmptyDatabaseTest`(4)、`CardApiEmptyListTest`(14)、`CardApiTest`(74)、`CardCreateControllerTest`(56)、`CardCreateEmptyDatabaseTest`(5)、`CardServiceTest`(106)、`CardUpdateServiceTest`(49)、`CardUpdateControllerTest`(41)、`CardUpdateEmptyDatabaseTest`(32)の 9 クラス 381 件。B は、`DatabaseConnectionTest`(4)、`KanbanBackendApplicationTests`(1)の 2 クラス 5 件。不足、重複、想定外のクラス、クラスごとの件数の不一致があれば、成功と判定しない。**テストを追加・削除したら、コードの `-ExpectedCounts` と、この記述を見直す。**
 - `kanban_test` の IDENTITY は、A で進む(許容する)。`kanban` の IDENTITY は、進まない。
 
 **前提**
@@ -569,9 +575,9 @@ $resultA = Invoke-TestRun -Label 'A' -TestFilters @('com.example.kanban.card.*')
   CardCreateControllerTest    = 56
   CardCreateEmptyDatabaseTest = 5
   CardServiceTest             = 106
-  CardUpdateServiceTest       = 35
-  CardUpdateControllerTest    = 23
-  CardUpdateEmptyDatabaseTest = 17
+  CardUpdateServiceTest       = 49
+  CardUpdateControllerTest    = 41
+  CardUpdateEmptyDatabaseTest = 32
 }
 "---- A の結果(集計)。この表示を、控えとして残してください ----"
 $resultA.Rows | Format-Table -AutoSize
@@ -774,7 +780,7 @@ curl.exe -i -H "Accept: application/json" "http://127.0.0.1:8080/api/cards?listI
 
 ## フロントエンド(React + Vite)の開発手順
 
-`frontend/` は、React + Vite + TypeScript + Tailwind CSS で作った、**カードの表示、登録、更新ができる**画面である(Issue #9: 表示、Issue #13: 登録、Issue #15: 詳細モーダルでの編集・完了・列の移動と、↑ ↓ での並べ替え)。削除などは未実装である。現行の `index.html`(localStorage 版)とは別のもので、`index.html` は、これまでどおり、ブラウザで直接開いて使う。
+`frontend/` は、React + Vite + TypeScript + Tailwind CSS で作った、**カードの表示、登録、更新ができる**画面である(Issue #9: 表示、Issue #13: 登録、Issue #15: 詳細モーダルでの編集・完了・列の移動、Issue #17: ドラッグ&ドロップでの移動・並べ替えと、優先度順・期限順の表示ソート。↑ ↓ ボタンは、Issue #17 で廃止した)。削除などは未実装である。現行の `index.html`(localStorage 版)とは別のもので、`index.html` は、これまでどおり、ブラウザで直接開いて使う。
 
 前提: Node.js(v26.14.0 で確認)と npm がインストールされていること。PostgreSQL(Docker)と backend が起動していること(上の「バックエンド」の節)。
 
