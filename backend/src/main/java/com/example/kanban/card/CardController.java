@@ -9,6 +9,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.util.MultiValueMap;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -16,11 +17,12 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
-/** カードの読み取り、登録、更新の API。仕様は API_DESIGN.md を参照。 */
+/** カードの読み取り、登録、更新、削除の API。仕様は API_DESIGN.md を参照。 */
 @RestController
 @RequestMapping("/api/cards")
 public class CardController {
@@ -81,6 +83,16 @@ public class CardController {
 			return cardService.move(id, request.positionAsLong());
 		}
 		return cardService.move(id, request.positionAsLong(), listId.get());
+	}
+
+	/**
+	 * DELETE /api/cards/{id}: カードを削除する(物理削除。API_DESIGN.md の「11」)。
+	 * 成功時は 204(本文なし)。該当のカードがなければ 404、id が整数でなければ 400。
+	 */
+	@DeleteMapping("/{id}")
+	@ResponseStatus(HttpStatus.NO_CONTENT)
+	public void delete(@PathVariable long id) {
+		cardService.delete(id);
 	}
 
 	/** GET /api/cards/{id} */

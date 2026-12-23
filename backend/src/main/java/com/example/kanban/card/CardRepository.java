@@ -13,8 +13,8 @@ import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * cards テーブルへのアクセス。読み取り(SELECT)、新しいカードの登録(INSERT)、カードの更新(UPDATE)を行う。
- * カードの削除はしない。
+ * cards テーブルへのアクセス。読み取り(SELECT)、新しいカードの登録(INSERT)、カードの更新(UPDATE)、
+ * カードの削除(DELETE)を行う。
  */
 @Repository
 public class CardRepository {
@@ -214,6 +214,22 @@ public class CardRepository {
 				.query(Long.class)
 				.list());
 		return findById(id);
+	}
+
+	/**
+	 * カードを削除し(物理削除)、削除した列の position を 0 から連番に振り直す(Issue #19)。
+	 * 削除した場合は true。該当の id がなければ、何も変更せず、false を返す。
+	 * 他の列は変更せず、振り直すカードの updated_at も変えない。
+	 * 削除と振り直しは、1つのトランザクションで行う(途中で失敗したら、すべて取り消す)。
+	 */
+	@Transactional
+	public boolean delete(long id) {
+		Optional<String> listId = jdbcClient.sql("delete from cards where id = :id returning list_id")
+				.param("id", id)
+				.query(String.class)
+				.optional();
+		listId.ifPresent(this::renumber);
+		return listId.isPresent();
 	}
 
 	/** ids の順に、position を 0 から連番にする。updated_at は変えない。 */

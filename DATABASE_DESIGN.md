@@ -20,8 +20,8 @@
 | SQL の基本操作(INSERT / SELECT / WHERE / DELETE)の確認 | 確認済み(2026-11-24。確認用のデータは削除済み) |
 | Spring Boot からの `cards` テーブルの参照 | 確認済み(`DatabaseConnectionTest` の4件が成功) |
 | `cards` テーブルのデータ件数 | 8件(2026-12-05 の作業時点の状態。今後の操作で変わる。2026-12-21 時点は「4.8」)。内訳は、`db/seed.sql` のサンプル 5 件と、React 版の表示確認のために SQL で追加した試験データ 3 件(id 156、157、158。タイトルは「確認用: 〜」)。試験データは、削除せずに残している |
-| REST API | 読み取り(一覧取得、`listId` による列の絞り込み、1件取得)と、登録(`POST /api/cards`。Issue #13)に加え、更新(`PUT /api/cards/{id}`)と並べ替え(`PUT /api/cards/{id}/position`。Issue #15)が実装済み([API_DESIGN.md](./API_DESIGN.md))。削除は**未実装** |
-| フロントエンドとバックエンド(PostgreSQL)の連携 | **読み取り、登録、更新、並べ替えが、React 版(`frontend/`)で連携済み**(Issue #9: API 経由で表示。Issue #13: 各列の登録フォームから登録。Issue #15: 詳細画面での編集・状態変更。Issue #17: ドラッグ&ドロップでの移動・並べ替え。↑ ↓ ボタンは廃止した)。**現行アプリ(`index.html`、localStorage 版)は、連携していない**。削除の連携は未実装 |
+| REST API | 読み取り(一覧取得、`listId` による列の絞り込み、1件取得)と、登録(`POST /api/cards`。Issue #13)に加え、更新(`PUT /api/cards/{id}`)と並べ替え(`PUT /api/cards/{id}/position`。Issue #15)が実装済み([API_DESIGN.md](./API_DESIGN.md))。削除(`DELETE /api/cards/{id}`。Issue #19)も実装済み |
+| フロントエンドとバックエンド(PostgreSQL)の連携 | **読み取り、登録、更新、並べ替えが、React 版(`frontend/`)で連携済み**(Issue #9: API 経由で表示。Issue #13: 各列の登録フォームから登録。Issue #15: 詳細画面での編集・状態変更。Issue #17: ドラッグ&ドロップでの移動・並べ替え。↑ ↓ ボタンは廃止した)。**現行アプリ(`index.html`、localStorage 版)は、連携していない**。React 版の削除も連携済み(Issue #19) |
 | サンプルデータの登録(`db/seed.sql`) | 実施済み(「4.6」) |
 | localStorage のデータの移行 | 未実施 |
 
@@ -131,9 +131,9 @@ erDiagram
 
 ---
 
-## 4. PostgreSQL テーブル設計(cards)【作成済み・現行アプリとは未連携・React 版が読み取り・登録・更新・並べ替えで連携】
+## 4. PostgreSQL テーブル設計(cards)【作成済み・現行アプリとは未連携・React 版が読み取り・登録・更新・並べ替え・削除で連携】
 
-本章は、PostgreSQL に作成した `cards` テーブルの設計である。現行アプリ(「2.」「3.」。`index.html`、localStorage 版)は、このテーブルを使っていない。読み取りの REST API(一覧取得、`listId` による列の絞り込み、1件取得)と、登録の REST API(`POST /api/cards`)は実装済みである([API_DESIGN.md](./API_DESIGN.md))。React 版(`frontend/`)は、その API でカードを取得して表示し、各列の登録フォームからカードを登録する([SCREEN_DESIGN.md](./SCREEN_DESIGN.md) の S1-R)。削除の API と、その画面との連携は**未実装**である。**Issue #15 で、更新の API(`PUT /api/cards/{id}`、`PUT /api/cards/{id}/position`)と React 版の詳細画面を追加した(実装済み。削除は対象外)。それに伴い、`description` と `priority` の2カラムを追加した(「4.7」。適用済み)。**
+本章は、PostgreSQL に作成した `cards` テーブルの設計である。現行アプリ(「2.」「3.」。`index.html`、localStorage 版)は、このテーブルを使っていない。読み取りの REST API(一覧取得、`listId` による列の絞り込み、1件取得)と、登録の REST API(`POST /api/cards`)は実装済みである([API_DESIGN.md](./API_DESIGN.md))。React 版(`frontend/`)は、その API でカードを取得して表示し、各列の登録フォームからカードを登録する([SCREEN_DESIGN.md](./SCREEN_DESIGN.md) の S1-R)。削除の API(`DELETE /api/cards/{id}`)と、React 版の詳細モーダルからの削除も実装済みである(Issue #19)。**Issue #15 で、更新の API(`PUT /api/cards/{id}`、`PUT /api/cards/{id}/position`)と React 版の詳細画面を追加した(実装済み。削除は対象外)。それに伴い、`description` と `priority` の2カラムを追加した(「4.7」。適用済み)。**
 
 テーブルは `cards` の1つだけである。列(todo / doing / done)は固定値のため、テーブルにはせず、`list_id` の CHECK 制約で表す。作成の SQL は [db/schema.sql](./db/schema.sql) にある(実行は手動。既にテーブルがある状態で再実行するとエラーになる)。
 
@@ -169,12 +169,12 @@ erDiagram
 - 期限切れは**保存しない**。現行と同じ条件(期限あり、かつ「完了」列以外、かつ今日より前)で、表示のたびに判定する。
 - 矢印移動の移動先での表示位置は、現行の要件どおり**定めない**(末尾に固定する仕様変更は行わない)。React 版の並べ替えと列間の移動は、ドラッグ&ドロップで好きな位置へ動かす方式とする(Issue #17。↑ ↓ ボタンは、Issue #15 で実装し、Issue #17 で廃止した)。詳細モーダルでステータス(列)を変更したカードは、移動先の列の末尾に置く([API_DESIGN.md](./API_DESIGN.md) の「10」。Issue #15)。
 
-### 4.3 `position` の管理(登録時の採番、更新・並べ替え時の振り直しは実装済み。削除時の詰め直しは未実装)
+### 4.3 `position` の管理(登録時の採番、更新・並べ替え・削除時の振り直しは実装済み)
 
 - `position` は、列ごとに 0, 1, 2…と欠番のない連番にする想定である。**登録(`POST /api/cards`)では、その列の `position` の最大値 + 1(空の列は 0)とし、既存のカードの `position` は変更しない(詰め直さない。[API_DESIGN.md](./API_DESIGN.md) の「9.7」)。** 既存のデータに欠番や重複があっても、最大値 + 1 とする。
 - **連番を保つこと、および同じ列で `position` が重複しないことは、データベースでは保証していない**(UNIQUE 制約がないため)。今後のバックエンド(Spring Boot)の実装で、追加・移動・削除のたびに詰め直すなど、アプリ側で管理する。
-- 登録時の採番は、上のとおり実装済みである。並べ替えと列の移動は、次の項目のとおり実装済みである。削除の更新方法(詰め直すかどうかを含む)は、削除 API の実装時に決める(未実装)。**同じ列に、ほぼ同時に登録すると、`position` が重複する可能性がある**(排他制御はしない。[API_DESIGN.md](./API_DESIGN.md) の「9.9」。表示順は `position`、`id` の順で固定される)。
-- **更新 API(Issue #15。実装済み)は、`position` を次のように変更する([API_DESIGN.md](./API_DESIGN.md) の「10.4」)。** 並び替え(`PUT /api/cards/{id}/position`)では、その列のカードを `position`、`id` の順に並べ、動かすカードを指定の位置に入れて、`position` を 0 から連番に振り直す。列の変更(`PUT /api/cards/{id}`)では、移動先の列の `position` の最大値 + 1(空の列は 0)にし、移動元の列を 0 から連番に振り直す。**いずれも1つのトランザクションの中で行う。** `PUT .../position` に `listId` を指定した列間の移動(Issue #17)は、移動先の列に指定の位置で入れて、移動元と移動先の両方を 0 から連番に振り直す(1 つのトランザクション。動かしたカードの `updated_at` だけを更新する。[API_DESIGN.md](./API_DESIGN.md) の「10.3」「10.4」。途中失敗時のロールバックの実動作は、未確認)。 削除での詰め直しは未実装(削除は対象外)。
+- 登録時の採番は、上のとおり実装済みである。並べ替えと列の移動は、次の項目のとおり実装済みである。削除(`DELETE /api/cards/{id}`。Issue #19)は、行を物理削除し、同じ列の `position` を 0 からの連番に詰め直す。1つのトランザクションで行い、詰め直すカードの `updated_at` は変えない(途中で失敗した場合の取り消しは未確認。テーブル定義は変更していない)。**同じ列に、ほぼ同時に登録すると、`position` が重複する可能性がある**(排他制御はしない。[API_DESIGN.md](./API_DESIGN.md) の「9.9」。表示順は `position`、`id` の順で固定される)。
+- **更新 API(Issue #15。実装済み)は、`position` を次のように変更する([API_DESIGN.md](./API_DESIGN.md) の「10.4」)。** 並び替え(`PUT /api/cards/{id}/position`)では、その列のカードを `position`、`id` の順に並べ、動かすカードを指定の位置に入れて、`position` を 0 から連番に振り直す。列の変更(`PUT /api/cards/{id}`)では、移動先の列の `position` の最大値 + 1(空の列は 0)にし、移動元の列を 0 から連番に振り直す。**いずれも1つのトランザクションの中で行う。** `PUT .../position` に `listId` を指定した列間の移動(Issue #17)は、移動先の列に指定の位置で入れて、移動元と移動先の両方を 0 から連番に振り直す(1 つのトランザクション。動かしたカードの `updated_at` だけを更新する。[API_DESIGN.md](./API_DESIGN.md) の「10.3」「10.4」。途中失敗時のロールバックの実動作は、未確認)。
 - 読み取り API は `position` を変更しない。取得時の並び順は [API_DESIGN.md](./API_DESIGN.md) の「5.1」を参照する。
 
 ### 4.4 `updated_at` の扱い
