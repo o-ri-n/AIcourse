@@ -55,7 +55,7 @@
 | 形態 | Webページ(ブラウザで動く。専用のサーバーは使わない。使用する技術: HTML / CSS / JavaScript。詳細は [TECH_STACK.md](./TECH_STACK.md)) |
 | 画面 | 1画面。ToDo・進行中・完了の3つの列が横に並ぶ。各列にカードの追加欄(タイトル・期限)がある(詳細は [SCREEN_DESIGN.md](./SCREEN_DESIGN.md)) |
 | カードの情報 | ID(他と重ならない識別用の文字)、タイトル、所属する列、期限(任意) |
-| データの保存先 | 利用者自身のブラウザの中(localStorage という、ブラウザに備わった保存の仕組みを使う。詳細は [DATABASE_DESIGN.md](./DATABASE_DESIGN.md))。**現行アプリの範囲。** PostgreSQL への移行は準備中で、`cards` テーブルは作成済みだが現行アプリとは未連携(読み取り・登録・更新・並べ替えの REST API と、React 版(`frontend/`)の画面での表示・登録・編集・並べ替えは実装済み(Issue #15 で、React 版のカードに、詳細内容と優先度を追加した。この 2 項目は、現行アプリの対象外のままである)。削除の API と、その画面との連携は未実装。[TECH_STACK.md](./TECH_STACK.md) 第2部) |
+| データの保存先 | 利用者自身のブラウザの中(localStorage という、ブラウザに備わった保存の仕組みを使う。詳細は [DATABASE_DESIGN.md](./DATABASE_DESIGN.md))。**現行アプリの範囲。** PostgreSQL への移行は準備中で、`cards` テーブルは作成済みだが現行アプリとは未連携(読み取り・登録・更新・並べ替えの REST API と、React 版(`frontend/`)の画面での表示・登録・編集・並べ替えは実装済み(Issue #15 で、React 版のカードに、詳細内容と優先度を追加した。この 2 項目は、現行アプリの対象外のままである)。削除の API と、React 版の画面での削除も実装済み(Issue #19。物理削除)。[TECH_STACK.md](./TECH_STACK.md) 第2部) |
 
 **使い方の流れ(例)**
 

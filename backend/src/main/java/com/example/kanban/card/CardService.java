@@ -11,7 +11,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
-/** カードの取得、登録、更新に関する処理。入力の検証を行い、Repository に処理を渡す。 */
+/** カードの取得、登録、更新、削除に関する処理。入力の検証を行い、Repository に処理を渡す。 */
 @Service
 public class CardService {
 
@@ -178,6 +178,13 @@ public class CardService {
 		}
 		return cardRepository.moveToList(id, position.intValue(), listId)
 				.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+	}
+
+	/** カードを削除する。該当の id のカードがなければ 404。API_DESIGN.md の「11」を参照する。 */
+	public void delete(long id) {
+		if (!cardRepository.delete(id)) {
+			throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+		}
 	}
 
 	/** 指定した id のカードを返す。該当がなければ空を返す。 */

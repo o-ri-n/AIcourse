@@ -90,7 +90,7 @@ export type UpdateOutcome =
   /** 保存されたか分からない(通信切断、5xx、その他の HTTP 応答など)。PUT は再送しても二重にならない */
   | { kind: 'unconfirmed' }
 
-/** updateCard / moveCard が投げた例外を、結果に分類する。 */
+/** updateCard / moveCard / deleteCard が投げた例外を、結果に分類する。 */
 export function classifyUpdateError(error: unknown): UpdateOutcome {
   if (error instanceof HttpError && error.status === 400) return { kind: 'rejected' }
   if (error instanceof HttpError && error.status === 404) return { kind: 'notFound' }
@@ -128,6 +128,17 @@ export async function moveCard(id: number, index: number, listId?: ListId): Prom
     body: JSON.stringify(listId === undefined ? { position: index } : { position: index, listId }),
   })
   if (response.status !== 200) {
+    throw new HttpError(response.status)
+  }
+}
+
+/**
+ * DELETE /api/cards/{id}: カードを削除する(API_DESIGN.md の「11」)。
+ * 成功は 204 だけ(本文はないので、読まない)。それ以外は updateCard と同じ。
+ */
+export async function deleteCard(id: number): Promise<void> {
+  const response = await fetch(`/api/cards/${id}`, { method: 'DELETE' })
+  if (response.status !== 204) {
     throw new HttpError(response.status)
   }
 }
