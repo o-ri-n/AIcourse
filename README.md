@@ -69,6 +69,7 @@ ToDo・進行中・完了の3列でタスクを管理する、カンバン方式
 
 ```
 AIcourse/
+├── .claude/                    # Claude Code の設定(skills/: プロジェクトのスキル)
 ├── .github/                    # Issue と Pull Request のテンプレート
 ├── backend/                    # REST API(Spring Boot)
 │   ├── gradle/                 #   Gradle Wrapper
@@ -77,6 +78,7 @@ AIcourse/
 ├── frontend/                   # React 版の画面
 │   ├── public/                 #   アイコンなどの静的ファイル
 │   └── src/                    #   API 呼び出し、画面の部品、型
+├── scripts/                    # 開発用のスクリプト(品質チェックの一括実行)
 ├── .gitignore                  # Git の管理対象から除外する指定
 ├── index.html                  # 現行アプリの画面の構造
 ├── script.js                   # 現行アプリの動き(操作、保存)
@@ -123,8 +125,14 @@ AIcourse/
 - [Issue テンプレート](./.github/ISSUE_TEMPLATE/task.md) — Issue を作成するときの形式
 - [Pull Request テンプレート](./.github/pull_request_template.md) — Pull Request を作成するときの形式
 
-## 現在の状況(2026-12-23 に更新。各項目の日付に注意)
+## 現在の状況(2026-12-25 に更新。各項目の日付に注意)
 
+- **2026-12-25 時点(Issue #21。品質チェック)**: 一括実行スクリプト `scripts/quality-check.ps1` と、スキル `quality-check` を追加した(「品質チェック(一括実行)」)。
+  - **正常系(スキル `quality-check` から `-Target all` で実行)**: 終了コード 0。frontend は lint(既知の警告 1 件 `src/App.tsx:68:5`)と build が成功した。backend は 403 件(A 398 件 + B 5 件)が成功した(失敗 0、エラー 0、スキップ 0)。
+  - **Docker Desktop が停止している場合(`-Target backend`)**: test A と B は「未実行」と理由を表示し、終了コード 1 になった。
+  - **異常系(確認用の一時ファイル 2 つを作り、確認後に削除した)**: 終了コード 1。lint と build は、失敗とファイル・行を表示した。test A は 399 件中 1 件の失敗を、テスト名、メッセージ、行とともに表示し、B は「未実行」になった。削除後の再実行は、すべて成功した。
+  - **DB**: `kanban` は 32 件、IDENTITY 336 / true で、内容の MD5 は 2026-12-23 の記録と一致した。`kanban_test` は 0 件で、IDENTITY は 673 から 1246 に進んだ(3 回の実行による)。
+  - **未確認**: コンパイルエラーの場合の表示、`node_modules` がない場合の「未実行」の表示。
 - **2026-12-23 時点(Issue #19。カードの削除)**: `DELETE /api/cards/{id}`(物理削除。同じ列の `position` を詰め直す)と、React 版の詳細モーダルからの削除(確認ダイアログ、処理中の操作制限、エラー表示)を実装した。DB のスキーマは変更していない。
   - **backend の自動テスト: 合計 403 件が成功(失敗 0、エラー 0、スキップ 0)。** 接続先の異なる2回の実行の合計(A 398 件は `kanban_test`、B 5 件は `kanban`)。削除専用は 17 件。
   - **frontend**: 型チェック、lint、ビルドが成功した。lint の警告は、既知の 1 件(`src/App.tsx:68:5`)だけである。
@@ -175,6 +183,36 @@ AIcourse/
 - **信頼できないネットワーク(公共の Wi-Fi など)では使わない。** ネットワークの種類を Private に変えるだけでは、安全は保証されない。信頼できないネットワークを Private に変更することは、推奨しない。
 - **DB を使わないときは、DB コンテナを停止することを推奨する**(`docker compose stop`。コンテナもデータも残る)。
 - 以前は、すべてのネットワークインターフェースに公開される設定だった。`127.0.0.1` への限定は、Issue #15 で行った。
+
+## 品質チェック(一括実行)
+
+frontend の lint・build と、backend のテストを、1 つのコマンドで実行する(Issue #21)。リポジトリのルートで、PowerShell から実行する。
+
+```powershell
+powershell -NoProfile -ExecutionPolicy RemoteSigned -File scripts\quality-check.ps1                    # すべて
+powershell -NoProfile -ExecutionPolicy RemoteSigned -File scripts\quality-check.ps1 -Target frontend   # lint と build だけ(DB は不要)
+powershell -NoProfile -ExecutionPolicy RemoteSigned -File scripts\quality-check.ps1 -Target backend    # backend のテストだけ
+```
+
+**前提**
+- frontend: `npm install` が済んでいること。
+- backend: DB コンテナが起動していること(`docker compose up -d --wait db`)と、`cards` テーブル、テスト専用データベース `kanban_test` があること。
+
+**結果**
+- 項目(`frontend lint`、`frontend build`、`backend test A`、`backend test B`)ごとに、「成功」「失敗」「未実行」と、問題箇所(ファイルと行、失敗したテスト名とメッセージ)を表示する。
+- すべて成功なら終了コード 0、失敗または未実行があれば 1。lint の警告だけの場合は成功とし、件数と場所を表示する。
+- ログと結果の XML は、`quality-reports/<日時>/` に保存する(Git の管理対象外)。
+
+**backend の安全確認**
+- 下の「テストの実行」の節の「事前確認」と同じ関数で接続先を確認し、問題があればテストを実行しない(「未実行」)。
+- 実行の前後で、`kanban` の件数・内容・IDENTITY が変わらないこと、`kanban_test` が 0 件のままであることを確認する。
+- 事前確認の関数と状態取得の関数は、README とスクリプトの両方にある。**片方を変えるときは、もう片方も変える。**
+
+**「推奨する実行手順(2 段階)」との違い**
+- クラスごとの期待件数は照合しない。失敗・エラー・スキップが 0 で、実行件数が 1 件以上であることを確認し、件数を表示する。**テストが一部減っても自動では検出できない**ため、件数を前回と比べる。
+- A が成功した場合は、続けて B を実行する(A の結果 XML は、B の前にログのフォルダへ控える)。
+
+**Claude Code から使う場合**は、プロジェクト内のスキル `quality-check`([.claude/skills/quality-check/SKILL.md](./.claude/skills/quality-check/SKILL.md))を呼び出す(`/quality-check`)。
 
 ## バックエンド(PostgreSQL + Spring Boot)の開発手順
 
