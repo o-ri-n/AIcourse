@@ -72,6 +72,8 @@
 | Cursor | エディタ | 未確認 |
 | Claude Code | AI を使った開発支援 | 未確認 |
 
+品質チェックは、PowerShell スクリプト `scripts/quality-check.ps1`(Windows PowerShell 5.1 向け)で一括実行し、Claude Code のプロジェクト内スキル `quality-check`(`.claude/skills/`)から呼び出せる(Issue #21)。使い方は [README.md](./README.md) の「品質チェック(一括実行)」を参照する。CI は導入していない。
+
 ---
 
 ## 1. 使用技術と役割

@@ -12,3 +12,6 @@ Thumbs.db
 
 # Claude Code の個人設定
 .claude/settings.local.json
+
+# 品質チェックの結果(scripts/quality-check.ps1 が出力する)
+quality-reports/
